@@ -12,7 +12,7 @@ Status: version 1 built. Agreed decisions are below; unresolved behavior stays i
 | CEO, General Manager, COO | Read everything (dashboard, reports, issues, evaluation, history, exports). Change nothing. |
 | Supervisor | Encode and submit reports for terminals currently assigned to them; read their past reports; raise and update issues for their own terminals. No access to the evaluation or administration. |
 
-Sarah keeps her existing account as Operations Admin. The first Super Admin is a separate named account created through a private server prompt. Super Admin can invite users and assign roles, including Operations Admin and Accounting Admin. Web-created accounts receive a one-time temporary password to replace at first sign-in. Deactivated accounts cannot sign in and are signed out immediately. Operational notifications go to active Operations Admin accounts. Operations Admin creates supervisor records, and Super Admin links sign-in accounts through User accounts.
+Sarah keeps her existing account as Operations Admin. The first Super Admin is a separate named account created through a private server prompt. Super Admin can invite users and assign roles, including Operations Admin and Accounting Admin. Web-created accounts receive a one-time temporary password to replace at first sign-in. When creating an account or resetting another user's password, the administrator who manages that role (Super Admin for management and admin accounts, Operations Admin for supervisors, Accounting Admin for accounting staff) chooses **Auto-generate** (default) or **Manual**. A manual password is typed twice and must meet the password rule: at least 8 characters, with at least one letter and one number, in every environment. Either way the password is temporary: the user must replace it at next sign-in, a reset signs the user out of all sessions, and the audit log records the reset without the password. Administrators change their own password in Security settings, not through User accounts. Deactivated accounts cannot sign in and are signed out immediately. Operational notifications go to active Operations Admin accounts. Operations Admin creates supervisor records, and Super Admin links sign-in accounts through User accounts.
 
 ## Master data
 
@@ -115,3 +115,5 @@ the matching labeled legend.
 ## Open decisions
 
 Should the dashboard offer arbitrary ranges, quarters or years? If so, define which complete reporting weeks are included and how comparison periods and exports should work. Daily totals require daily source data.
+
+Should the audit entry for a new account or password reset record whether Super Admin auto-generated the temporary password or typed it manually? It currently records only that a temporary password was issued.

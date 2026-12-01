@@ -1,5 +1,6 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Form, Head } from '@inertiajs/react';
+import { KeyRound, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import {
@@ -10,6 +11,8 @@ import {
     RequiredLegend,
 } from '@/components/form-field';
 import { OneTimePassword } from '@/components/one-time-password';
+import { PasswordChecklist } from '@/components/password-checklist';
+import PasswordInput from '@/components/password-input';
 import { SearchableSelect } from '@/components/searchable-select';
 import { StatusBadge } from '@/components/status-badge';
 import { Input } from '@/components/ui/input';
@@ -20,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import type { NamedRecord, Option } from '@/types';
 import { AccountAccess } from './account-access';
 
@@ -51,6 +55,9 @@ export default function UserAccountFormPage({
     const [supervisorId, setSupervisorId] = useState(
         account?.supervisor_id ? String(account.supervisor_id) : '',
     );
+    const [passwordMode, setPasswordMode] = useState<'auto' | 'manual'>('auto');
+    const [password, setPassword] = useState('');
+    const [passwordConfirmation, setPasswordConfirmation] = useState('');
     const title = account ? account.name : t('Add account');
 
     function handleSupervisorChange(nextId: string) {
@@ -104,7 +111,7 @@ export default function UserAccountFormPage({
                 />
 
                 {temporaryPassword && (
-                    <div className="max-w-3xl">
+                    <div className="w-full">
                         <OneTimePassword password={temporaryPassword} />
                     </div>
                 )}
@@ -246,6 +253,160 @@ export default function UserAccountFormPage({
                                             value={supervisorId}
                                         />
                                     </FormField>
+                                )}
+                                {!account && (
+                                    <div className="space-y-3 border-t pt-4">
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                            <div>
+                                                <p className="text-sm font-medium">
+                                                    {t('Temporary password')}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {t(
+                                                        'Auto-generate a strong password or enter one manually. They will replace it at first sign-in.',
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <input
+                                                type="hidden"
+                                                name="password_mode"
+                                                value={passwordMode}
+                                            />
+                                            <div
+                                                role="radiogroup"
+                                                aria-label={t(
+                                                    'Temporary password method',
+                                                )}
+                                                className="grid shrink-0 grid-cols-2 gap-1.5 rounded-lg bg-muted/60 p-1"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={
+                                                        passwordMode === 'auto'
+                                                    }
+                                                    onClick={() =>
+                                                        setPasswordMode('auto')
+                                                    }
+                                                    className={cn(
+                                                        'flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                                        passwordMode === 'auto'
+                                                            ? 'bg-background text-foreground shadow-xs'
+                                                            : 'text-muted-foreground hover:text-foreground',
+                                                    )}
+                                                >
+                                                    <Sparkles
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {t('Auto-generate')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={
+                                                        passwordMode ===
+                                                        'manual'
+                                                    }
+                                                    onClick={() =>
+                                                        setPasswordMode(
+                                                            'manual',
+                                                        )
+                                                    }
+                                                    className={cn(
+                                                        'flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                                                        passwordMode ===
+                                                            'manual'
+                                                            ? 'bg-background text-foreground shadow-xs'
+                                                            : 'text-muted-foreground hover:text-foreground',
+                                                    )}
+                                                >
+                                                    <KeyRound
+                                                        className="size-3.5"
+                                                        aria-hidden="true"
+                                                    />
+                                                    {t('Manual')}
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {passwordMode === 'manual' && (
+                                            <div className="space-y-3">
+                                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                    <FormField
+                                                        id="create-password"
+                                                        label={t(
+                                                            'Temporary password',
+                                                        )}
+                                                        required
+                                                        error={errors.password}
+                                                    >
+                                                        <PasswordInput
+                                                            {...fieldAria(
+                                                                'create-password',
+                                                                {
+                                                                    required: true,
+                                                                    error: errors.password,
+                                                                },
+                                                            )}
+                                                            name="password"
+                                                            value={password}
+                                                            onChange={(e) =>
+                                                                setPassword(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            autoComplete="new-password"
+                                                            placeholder={t(
+                                                                'Enter temporary password',
+                                                            )}
+                                                        />
+                                                    </FormField>
+                                                    <FormField
+                                                        id="create-password-confirmation"
+                                                        label={t(
+                                                            'Confirm password',
+                                                        )}
+                                                        required
+                                                        error={
+                                                            errors.password_confirmation
+                                                        }
+                                                    >
+                                                        <PasswordInput
+                                                            {...fieldAria(
+                                                                'create-password-confirmation',
+                                                                {
+                                                                    required: true,
+                                                                    error: errors.password_confirmation,
+                                                                },
+                                                            )}
+                                                            name="password_confirmation"
+                                                            value={
+                                                                passwordConfirmation
+                                                            }
+                                                            onChange={(e) =>
+                                                                setPasswordConfirmation(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            autoComplete="new-password"
+                                                            placeholder={t(
+                                                                'Re-enter temporary password',
+                                                            )}
+                                                        />
+                                                    </FormField>
+                                                </div>
+                                                <PasswordChecklist
+                                                    password={password}
+                                                    confirmation={
+                                                        passwordConfirmation
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
                                 )}
                             </FormSection>
                             <FormActions

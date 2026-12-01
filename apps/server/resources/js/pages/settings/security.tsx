@@ -1,9 +1,10 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Form, Head } from '@inertiajs/react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import InputError from '@/components/input-error';
 import { Panel } from '@/components/page-header';
+import { PasswordChecklist } from '@/components/password-checklist';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -18,6 +19,8 @@ export default function Security(props: Props) {
     useLocale();
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
 
     return (
         <>
@@ -66,7 +69,13 @@ export default function Security(props: Props) {
                         'current_password',
                     ]}
                     resetOnSuccess
+                    onSuccess={() => {
+                        setNewPassword('');
+                        setConfirmPassword('');
+                    }}
                     onError={(errors) => {
+                        setNewPassword('');
+                        setConfirmPassword('');
                         if (errors.password) {
                             passwordInput.current?.focus();
                         }
@@ -105,16 +114,15 @@ export default function Security(props: Props) {
                                         id="password"
                                         ref={passwordInput}
                                         name="password"
+                                        value={newPassword}
+                                        onChange={(e) =>
+                                            setNewPassword(e.target.value)
+                                        }
                                         className="block w-full"
                                         autoComplete="new-password"
                                         placeholder={t('New password')}
                                         passwordrules={props.passwordRules}
                                     />
-                                    <p className="text-xs text-muted-foreground">
-                                        {t(
-                                            'Use at least 8 characters. Avoid reusing your temporary password.',
-                                        )}
-                                    </p>
                                     <InputError message={errors.password} />
                                 </div>
 
@@ -125,6 +133,10 @@ export default function Security(props: Props) {
                                     <PasswordInput
                                         id="password_confirmation"
                                         name="password_confirmation"
+                                        value={confirmPassword}
+                                        onChange={(e) =>
+                                            setConfirmPassword(e.target.value)
+                                        }
                                         className="block w-full"
                                         autoComplete="new-password"
                                         placeholder={t('Confirm password')}
@@ -135,6 +147,11 @@ export default function Security(props: Props) {
                                     />
                                 </div>
                             </div>
+
+                            <PasswordChecklist
+                                password={newPassword}
+                                confirmation={confirmPassword}
+                            />
 
                             <div className="flex items-center justify-end border-t pt-4">
                                 <Button

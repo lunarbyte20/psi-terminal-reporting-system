@@ -27,6 +27,7 @@
 ## 4. Super Admin
 
 - Open **User accounts** to invite users, assign roles, reset passwords, or activate and deactivate accounts.
+- When creating an account or resetting a password, choose **Auto-generate** or **Manual**. A manual password needs at least 8 characters with a letter and a number. Share the one-time password privately; the user must replace it at next sign-in.
 - Open **Audit log** to review recorded changes.
 - Assign **Accounting Admin** to prepare a sign-in account for the future Accounting module.
 

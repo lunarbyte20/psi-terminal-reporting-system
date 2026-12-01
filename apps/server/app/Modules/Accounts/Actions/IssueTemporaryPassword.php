@@ -16,16 +16,18 @@ class IssueTemporaryPassword
 {
     public function __construct(private readonly RecordChange $audit, private readonly AuthorizeSystemAccessChange $authorize) {}
 
-    public function execute(User $actor, User $user): string
+    public function execute(User $actor, User $user, ?string $manualPassword = null): string
     {
-        return DB::transaction(function () use ($actor, $user): string {
+        return DB::transaction(function () use ($actor, $user, $manualPassword): string {
             $this->authorize->execute($actor, null, $user);
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($user->is($actor)) {
                 throw ValidationException::withMessages(['password' => __('Change your own password in Security settings.')]);
             }
 
-            $password = Str::password(14, symbols: false);
+            $password = $manualPassword !== null && $manualPassword !== ''
+                ? $manualPassword
+                : Str::password(14, symbols: false);
             $user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => Str::random(60)])->save();
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $this->audit->execute($actor, $user, 'account.password_reset', null, ['must_change_password' => true]);

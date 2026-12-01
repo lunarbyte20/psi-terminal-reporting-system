@@ -20,9 +20,9 @@ class SaveUserAccount
     public function __construct(private readonly RecordChange $audit, private readonly AuthorizeSystemAccessChange $authorize) {}
 
     /** @return array{user: User, temporary_password: string|null} */
-    public function execute(User $actor, ?User $user, string $name, string $email, Role $role, ?int $supervisorId): array
+    public function execute(User $actor, ?User $user, string $name, string $email, Role $role, ?int $supervisorId, ?string $manualPassword = null): array
     {
-        return DB::transaction(function () use ($actor, $user, $name, $email, $role, $supervisorId): array {
+        return DB::transaction(function () use ($actor, $user, $name, $email, $role, $supervisorId, $manualPassword): array {
             $creating = $user === null;
             $this->authorize->execute($actor, $role, $creating ? null : $user);
             $user = $user === null ? new User : User::query()->lockForUpdate()->findOrFail($user->id);
@@ -37,7 +37,9 @@ class SaveUserAccount
             $user->fill(['name' => trim($name), 'email' => mb_strtolower(trim($email))]);
             $temporaryPassword = null;
             if ($creating) {
-                $temporaryPassword = Str::password(14, symbols: false);
+                $temporaryPassword = $manualPassword !== null && $manualPassword !== ''
+                    ? $manualPassword
+                    : Str::password(14, symbols: false);
                 $user->forceFill([
                     'password' => $temporaryPassword,
                     'must_change_password' => true,

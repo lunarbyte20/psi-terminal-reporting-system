@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\SaveUserAccount;
 use App\Modules\Accounts\Actions\SetAccountStatus;
 use App\Modules\Accounts\Enums\Role;
 use App\Modules\Accounts\Http\Requests\ListUserAccountsRequest;
+use App\Modules\Accounts\Http\Requests\ResetUserPasswordRequest;
 use App\Modules\Accounts\Http\Requests\SaveUserAccountRequest;
 use App\Modules\Accounts\Http\Requests\SetAccountStatusRequest;
 use App\Modules\Terminals\Models\Supervisor;
@@ -70,9 +71,12 @@ class UserAccountController extends Controller
 
     public function store(SaveUserAccountRequest $request, SaveUserAccount $action): RedirectResponse
     {
+        $manualPassword = $request->input('password_mode') === 'manual'
+            ? $request->string('password')->toString()
+            : null;
         $result = $action->execute(
             $request->user(), null, $request->string('name')->toString(), $request->string('email')->toString(),
-            Role::from($request->string('role')->toString()), $request->integer('supervisor_id') ?: null,
+            Role::from($request->string('role')->toString()), $request->integer('supervisor_id') ?: null, $manualPassword,
         );
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Account created. Share the one-time password shown on this page.')]);
 
@@ -127,10 +131,12 @@ class UserAccountController extends Controller
         return back();
     }
 
-    public function resetPassword(User $user, IssueTemporaryPassword $action): RedirectResponse
+    public function resetPassword(ResetUserPasswordRequest $request, User $user, IssueTemporaryPassword $action): RedirectResponse
     {
-        Gate::authorize('manage-accounts');
-        $password = $action->execute(request()->user(), $user);
+        $manualPassword = $request->input('mode') === 'manual'
+            ? $request->string('password')->toString()
+            : null;
+        $password = $action->execute($request->user(), $user, $manualPassword);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset. Share the new one-time password shown on this page.')]);
 
         return to_route('admin.users.edit', $user)

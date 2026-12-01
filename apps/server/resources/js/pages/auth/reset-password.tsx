@@ -1,6 +1,8 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
+import { PasswordChecklist } from '@/components/password-checklist';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +18,8 @@ type Props = {
 
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     useLocale();
+    const [password, setPassword] = useState('');
+    const [confirmation, setConfirmation] = useState('');
     return (
         <>
             <Head title={t('Reset password')} />
@@ -49,6 +53,8 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                             <PasswordInput
                                 id="password"
                                 name="password"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"
                                 autoFocus
@@ -65,6 +71,10 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                             <PasswordInput
                                 id="password_confirmation"
                                 name="password_confirmation"
+                                value={confirmation}
+                                onChange={(e) =>
+                                    setConfirmation(e.target.value)
+                                }
                                 autoComplete="new-password"
                                 className="mt-1 block w-full"
                                 placeholder={t('Confirm password')}
@@ -75,6 +85,11 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 className="mt-2"
                             />
                         </div>
+
+                        <PasswordChecklist
+                            password={password}
+                            confirmation={confirmation}
+                        />
 
                         <Button
                             type="submit"

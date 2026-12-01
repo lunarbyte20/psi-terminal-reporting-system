@@ -63,7 +63,7 @@ class SupervisorTerminalAssignmentTest extends TestCase
         $this->assertNull($released->fresh()->supervisor_id);
     }
 
-    public function test_operations_creates_the_supervisor_and_system_administration_links_the_account(): void
+    public function test_operations_creates_the_supervisor_and_links_the_account(): void
     {
         $operations = $this->userWithRole(Role::Admin);
         $system = $this->userWithRole(Role::SuperAdmin);
@@ -80,13 +80,20 @@ class SupervisorTerminalAssignmentTest extends TestCase
 
         $this->actingAs($system)->post(route('admin.users.store'), [
             'name' => $supervisor->name,
+            'email' => 'Mark.Estares@Example.test',
+            'role' => Role::Supervisor->value,
+            'supervisor_id' => $supervisor->id,
+        ])->assertForbidden();
+
+        $this->actingAs($operations)->post(route('admin.users.store'), [
+            'name' => $supervisor->name,
             'email' => $system->email,
             'role' => Role::Supervisor->value,
             'supervisor_id' => $supervisor->id,
         ])->assertSessionHasErrors('email');
         $this->assertNull($supervisor->fresh()->user_id);
 
-        $this->post(route('admin.users.store'), [
+        $this->actingAs($operations)->post(route('admin.users.store'), [
             'name' => $supervisor->name,
             'email' => ' Mark.Estares@Example.test ',
             'role' => Role::Supervisor->value,
