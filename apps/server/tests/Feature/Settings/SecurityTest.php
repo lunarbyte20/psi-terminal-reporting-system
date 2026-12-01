@@ -92,18 +92,18 @@ class SecurityTest extends TestCase
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'password',
-                'password' => 'new-password1',
-                'password_confirmation' => 'new-password1',
+                'password' => 'StrongPass2026!',
+                'password_confirmation' => 'StrongPass2026!',
             ]);
 
         $response
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('security.edit'));
 
-        $this->assertTrue(Hash::check('new-password1', $user->refresh()->password));
+        $this->assertTrue(Hash::check('StrongPass2026!', $user->refresh()->password));
     }
 
-    public function test_first_login_password_setup_redirects_to_dashboard()
+    public function test_first_login_password_setup_works_without_current_password_and_redirects_to_dashboard()
     {
         $user = User::factory()->create(['must_change_password' => true]);
 
@@ -111,9 +111,8 @@ class SecurityTest extends TestCase
             ->actingAs($user)
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
-                'current_password' => 'password',
-                'password' => 'new-password1',
-                'password_confirmation' => 'new-password1',
+                'password' => 'StrongPass2026!',
+                'password_confirmation' => 'StrongPass2026!',
             ]);
 
         $response
@@ -121,6 +120,23 @@ class SecurityTest extends TestCase
             ->assertRedirect(route('dashboard'));
 
         $this->assertFalse($user->refresh()->must_change_password);
+        $this->assertTrue(Hash::check('StrongPass2026!', $user->password));
+    }
+
+    public function test_first_login_password_setup_validates_current_password_when_provided()
+    {
+        $user = User::factory()->create(['must_change_password' => true]);
+
+        $this->actingAs($user)
+            ->from(route('security.edit'))
+            ->put(route('user-password.update'), [
+                'current_password' => 'wrong-password',
+                'password' => 'StrongPass2026!',
+                'password_confirmation' => 'StrongPass2026!',
+            ])
+            ->assertSessionHasErrors('current_password');
+
+        $this->assertTrue($user->refresh()->must_change_password);
     }
 
     public function test_correct_password_must_be_provided_to_update_password()
@@ -132,12 +148,26 @@ class SecurityTest extends TestCase
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
                 'current_password' => 'wrong-password',
-                'password' => 'new-password1',
-                'password_confirmation' => 'new-password1',
+                'password' => 'StrongPass2026!',
+                'password_confirmation' => 'StrongPass2026!',
             ]);
 
         $response
             ->assertSessionHasErrors('current_password')
             ->assertRedirect(route('security.edit'));
+    }
+
+    public function test_normal_password_change_requires_a_different_password()
+    {
+        $user = User::factory()->create(['password' => 'StrongPass2026!']);
+
+        $this->actingAs($user)
+            ->from(route('security.edit'))
+            ->put(route('user-password.update'), [
+                'current_password' => 'StrongPass2026!',
+                'password' => 'StrongPass2026!',
+                'password_confirmation' => 'StrongPass2026!',
+            ])
+            ->assertSessionHasErrors('password');
     }
 }

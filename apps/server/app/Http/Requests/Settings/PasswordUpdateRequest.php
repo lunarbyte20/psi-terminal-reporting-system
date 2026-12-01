@@ -17,9 +17,15 @@ class PasswordUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $firstTimeSetup = (bool) $this->user()?->must_change_password;
+
         return [
-            'current_password' => $this->currentPasswordRules(),
-            'password' => $this->passwordRules(),
+            'current_password' => $firstTimeSetup
+                ? ['nullable', 'string', 'current_password']
+                : $this->currentPasswordRules(),
+            'password' => $firstTimeSetup
+                ? $this->passwordRules()
+                : [...$this->passwordRules(), 'different:current_password'],
         ];
     }
 }

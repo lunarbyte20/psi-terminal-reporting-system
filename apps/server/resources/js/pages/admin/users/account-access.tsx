@@ -36,7 +36,9 @@ export function AccountAccess({ account }: { account: AccountForm }) {
                     </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-                    <ResetPasswordDialog account={account} />
+                    {account.role !== 'super_admin' && (
+                        <ResetPasswordDialog account={account} />
+                    )}
                     <ConfirmAction
                         action={`/admin/users/${account.id}/status`}
                         fields={{ active: account.active ? '0' : '1' }}

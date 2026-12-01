@@ -8,6 +8,7 @@ import { PasswordChecklist } from '@/components/password-checklist';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { edit } from '@/routes/security';
 
 type Props = {
@@ -17,8 +18,10 @@ type Props = {
 
 export default function Security(props: Props) {
     useLocale();
+    const isFirstTimeSetup = Boolean(props.mustChangePassword);
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
 
@@ -27,7 +30,7 @@ export default function Security(props: Props) {
             <Head title={t('Security settings')} />
             <h1 className="sr-only">{t('Security settings')}</h1>
 
-            {props.mustChangePassword && (
+            {isFirstTimeSetup && (
                 <div className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-4 text-sm">
                     <p className="font-semibold text-foreground">
                         {t('First-time password setup guide')}
@@ -35,12 +38,7 @@ export default function Security(props: Props) {
                     <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
                         <li>
                             {t(
-                                'Enter the temporary password given by your Admin in Current password.',
-                            )}
-                        </li>
-                        <li>
-                            {t(
-                                'Type your new personal password (at least 8 characters) and enter it again in Confirm password.',
+                                'Choose a new personal password that meets all requirements below and enter it again in Confirm password.',
                             )}
                         </li>
                         <li>
@@ -53,10 +51,20 @@ export default function Security(props: Props) {
             )}
 
             <Panel
-                title={t('Update password')}
-                description={t(
-                    'Ensure your account is using a long, random password to stay secure',
-                )}
+                title={
+                    isFirstTimeSetup
+                        ? t('Set your new password')
+                        : t('Update password')
+                }
+                description={
+                    isFirstTimeSetup
+                        ? t(
+                              'Replace your temporary password with a personal password only you know.',
+                          )
+                        : t(
+                              'Ensure your account is using a long, random password to stay secure',
+                          )
+                }
             >
                 <Form
                     {...SecurityController.update.form()}
@@ -70,10 +78,12 @@ export default function Security(props: Props) {
                     ]}
                     resetOnSuccess
                     onSuccess={() => {
+                        setCurrentPassword('');
                         setNewPassword('');
                         setConfirmPassword('');
                     }}
                     onError={(errors) => {
+                        setCurrentPassword('');
                         setNewPassword('');
                         setConfirmPassword('');
                         if (errors.password) {
@@ -88,23 +98,38 @@ export default function Security(props: Props) {
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="current_password">
-                                        {t('Current password')}
-                                    </Label>
-                                    <PasswordInput
-                                        id="current_password"
-                                        ref={currentPasswordInput}
-                                        name="current_password"
-                                        className="block w-full"
-                                        autoComplete="current-password"
-                                        placeholder={t('Current password')}
-                                    />
-                                    <InputError
-                                        message={errors.current_password}
-                                    />
-                                </div>
+                            <div
+                                className={cn(
+                                    'grid grid-cols-1 gap-4',
+                                    isFirstTimeSetup
+                                        ? 'md:grid-cols-2'
+                                        : 'md:grid-cols-3',
+                                )}
+                            >
+                                {!isFirstTimeSetup && (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="current_password">
+                                            {t('Current password')}
+                                        </Label>
+                                        <PasswordInput
+                                            id="current_password"
+                                            ref={currentPasswordInput}
+                                            name="current_password"
+                                            value={currentPassword}
+                                            onChange={(e) =>
+                                                setCurrentPassword(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="block w-full"
+                                            autoComplete="current-password"
+                                            placeholder={t('Current password')}
+                                        />
+                                        <InputError
+                                            message={errors.current_password}
+                                        />
+                                    </div>
+                                )}
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="password">
@@ -120,6 +145,7 @@ export default function Security(props: Props) {
                                         }
                                         className="block w-full"
                                         autoComplete="new-password"
+                                        autoFocus={isFirstTimeSetup}
                                         placeholder={t('New password')}
                                         passwordrules={props.passwordRules}
                                     />
@@ -151,6 +177,11 @@ export default function Security(props: Props) {
                             <PasswordChecklist
                                 password={newPassword}
                                 confirmation={confirmPassword}
+                                currentPassword={
+                                    isFirstTimeSetup
+                                        ? undefined
+                                        : currentPassword
+                                }
                             />
 
                             <div className="flex items-center justify-end border-t pt-4">

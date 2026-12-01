@@ -3,6 +3,7 @@
 namespace App\Modules\Accounts\Actions;
 
 use App\Models\User;
+use App\Modules\Accounts\Enums\Role;
 use App\Support\Audit\RecordChange;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,6 +24,9 @@ class IssueTemporaryPassword
             $user = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($user->is($actor)) {
                 throw ValidationException::withMessages(['password' => __('Change your own password in Security settings.')]);
+            }
+            if ($user->primaryRole() === Role::SuperAdmin) {
+                throw ValidationException::withMessages(['password' => __('Super Admin passwords cannot be reset from this screen.')]);
             }
 
             $password = $manualPassword !== null && $manualPassword !== ''

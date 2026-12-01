@@ -1,9 +1,11 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -14,6 +16,8 @@ type Props = { status?: string; canResetPassword: boolean };
 
 export default function Login({ status, canResetPassword }: Props) {
     useLocale();
+    const [remember, setRemember] = useState(true);
+
     return (
         <>
             <Head title={t('Sign in')} />
@@ -54,6 +58,31 @@ export default function Login({ status, canResetPassword }: Props) {
                                 autoComplete="current-password"
                             />
                             <InputError message={errors.password} />
+                        </div>
+                        <div className="space-y-1">
+                            <input
+                                type="hidden"
+                                name="remember"
+                                value={remember ? '1' : ''}
+                            />
+                            <div className="flex items-center gap-2">
+                                <Checkbox
+                                    id="remember"
+                                    checked={remember}
+                                    onCheckedChange={(checked) =>
+                                        setRemember(checked === true)
+                                    }
+                                />
+                                <Label
+                                    htmlFor="remember"
+                                    className="cursor-pointer font-normal"
+                                >
+                                    {t('Stay signed in')}
+                                </Label>
+                            </div>
+                            <p className="pl-6 text-xs text-muted-foreground">
+                                {t('Uncheck this on a shared device.')}
+                            </p>
                         </div>
                         <Button type="submit" disabled={processing}>
                             {processing && <Spinner />} {t('Sign in')}

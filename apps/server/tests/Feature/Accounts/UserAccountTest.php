@@ -66,15 +66,15 @@ class UserAccountTest extends TestCase
             'email' => 'manual@example.test',
             'role' => Role::Coo->value,
             'password_mode' => 'manual',
-            'password' => 'Manual2026',
-            'password_confirmation' => 'Manual2026',
+            'password' => 'ManualPass2026!',
+            'password_confirmation' => 'ManualPass2026!',
         ])->assertRedirect();
 
         $account = User::query()->where('email', 'manual@example.test')->firstOrFail();
-        $this->assertSame('Manual2026', session('temporaryPassword'));
-        $this->assertTrue(Hash::check('Manual2026', $account->password));
+        $this->assertSame('ManualPass2026!', session('temporaryPassword'));
+        $this->assertTrue(Hash::check('ManualPass2026!', $account->password));
         $this->assertTrue($account->must_change_password);
-        $this->assertStringNotContainsString('Manual2026', (string) json_encode(Activity::query()->get()->toArray()));
+        $this->assertStringNotContainsString('ManualPass2026!', (string) json_encode(Activity::query()->get()->toArray()));
     }
 
     public function test_a_new_account_must_replace_its_temporary_password_first(): void
@@ -141,6 +141,19 @@ class UserAccountTest extends TestCase
         $this->assertTrue($coo->fresh()?->must_change_password);
     }
 
+    public function test_super_admin_accounts_cannot_be_reset_from_account_access(): void
+    {
+        $actor = $this->userWithRole(Role::SuperAdmin);
+        $otherSuper = $this->userWithRole(Role::SuperAdmin, ['password' => 'OriginalPass2026!']);
+
+        $this->actingAs($actor)
+            ->post(route('admin.users.reset-password', $otherSuper))
+            ->assertSessionHasErrors('password');
+
+        $this->assertTrue(Hash::check('OriginalPass2026!', (string) $otherSuper->fresh()?->password));
+        $this->assertFalse((bool) $otherSuper->fresh()?->must_change_password);
+    }
+
     public function test_password_reset_supports_manual_temporary_password(): void
     {
         $operations = $this->userWithRole(Role::Admin);
@@ -168,6 +181,48 @@ class UserAccountTest extends TestCase
         $this->assertTrue(Hash::check('TempPass2026!', (string) $supervisor->fresh()?->password));
         $this->assertTrue($supervisor->fresh()?->must_change_password);
         $this->assertStringNotContainsString('TempPass2026!', (string) json_encode(Activity::query()->get()->toArray()));
+    }
+
+    public function test_each_account_manager_can_create_and_reset_with_a_manual_temporary_password(): void
+    {
+        $cases = [
+            'super admin' => [Role::SuperAdmin, Role::Coo],
+            'operations admin' => [Role::Admin, Role::Supervisor],
+            'accounting admin' => [Role::AccountingAdmin, Role::AccountingStaff],
+        ];
+
+        foreach ($cases as $label => [$managerRole, $targetRole]) {
+            $manager = $this->userWithRole($managerRole);
+            $email = str_replace(' ', '.', $label).'@example.test';
+            $fields = ['name' => ucwords($label).' Target', 'email' => $email, 'role' => $targetRole->value];
+            if ($targetRole === Role::Supervisor) {
+                $fields['supervisor_id'] = Supervisor::query()->create(['name' => 'Manual Sup'])->id;
+            }
+
+            $this->actingAs($manager)->post(route('admin.users.store'), $fields + [
+                'password_mode' => 'manual', 'password' => 'CreatePass2026!', 'password_confirmation' => 'CreatePass2026!',
+            ])->assertSessionHasNoErrors()->assertRedirect();
+
+            $account = User::query()->where('email', $email)->firstOrFail();
+            $this->assertSame('CreatePass2026!', session('temporaryPassword'), $label);
+            $this->assertTrue(Hash::check('CreatePass2026!', $account->password), $label);
+            $this->assertSame($targetRole, $account->primaryRole(), $label);
+
+            $this->actingAs($manager)->post(route('admin.users.reset-password', $account), [
+                'mode' => 'manual', 'password' => 'ResetPass2026!', 'password_confirmation' => 'ResetPass2026!',
+            ])->assertSessionHasNoErrors()->assertRedirect(route('admin.users.edit', $account));
+
+            $this->assertSame('ResetPass2026!', session('temporaryPassword'), $label);
+            $this->assertTrue(Hash::check('ResetPass2026!', (string) $account->fresh()?->password), $label);
+            $this->assertTrue((bool) $account->fresh()?->must_change_password, $label);
+
+            $this->actingAs($manager)->post(route('admin.users.reset-password', $account), ['mode' => 'auto'])
+                ->assertSessionHasNoErrors();
+            $generated = session('temporaryPassword');
+            $this->assertIsString($generated);
+            $this->assertNotSame('ResetPass2026!', $generated, $label);
+            $this->assertTrue(Hash::check($generated, (string) $account->fresh()?->password), $label);
+        }
     }
 
     public function test_role_scoped_account_management_boundaries(): void
