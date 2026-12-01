@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
  */
 class SetAccountStatus
 {
-    public function __construct(private readonly RecordChange $audit) {}
+    public function __construct(private readonly RecordChange $audit, private readonly AuthorizeSystemAccessChange $authorize) {}
 
     public function execute(User $actor, User $user, bool $active): void
     {
@@ -22,6 +22,7 @@ class SetAccountStatus
         }
 
         DB::transaction(function () use ($actor, $user, $active): void {
+            $this->authorize->execute($actor, null, $user);
             $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             if ($user->isActive() === $active) {
                 return;

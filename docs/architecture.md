@@ -41,6 +41,7 @@ Work per page is bounded by the number of terminals (31 today, hundreds at most)
 ## Security
 
 - Every module route: `auth`, `verified`, active account, temporary password replaced; write routes rate-limited (architecture tests).
+- Accounts owns the `manage-system-access` gate for Super Admin's user accounts and system audit log. The `administer` gate covers Operations Admin's operational administration. Operational modules require `access-operations` before applying their existing role and terminal policies. Super Admin and Accounting Admin open separate workspaces.
 - Supervisors are limited to their assigned terminals in every query (board, dashboard, history, issues) and every write (policies and gates).
 - Exports neutralise spreadsheet formulas in user-typed text.
 - No passwords, tokens or personal data in logs or the audit trail. Management email addresses are never committed; accounts are created in the app.

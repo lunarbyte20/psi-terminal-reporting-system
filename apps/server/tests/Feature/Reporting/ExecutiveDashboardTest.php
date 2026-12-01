@@ -91,6 +91,52 @@ class ExecutiveDashboardTest extends TestCase
                     && $trend[1]['week_id'] === $this->week->id));
     }
 
+    public function test_supervisor_change_compares_only_terminals_approved_in_both_periods(): void
+    {
+        $supervisor = Supervisor::query()->create(['name' => 'Supervisor']);
+        $matched = $this->terminalFor($supervisor, 'Matched');
+        $currentOnly = $this->terminalFor($supervisor, 'Current only');
+        $previousOnly = $this->terminalFor($supervisor, 'Previous only');
+
+        $this->report($matched, $this->previousWeek, '100.00');
+        $this->report($matched, $this->week, '100.00');
+        $this->report($currentOnly, $this->week, '100.00');
+        $this->report($previousOnly, $this->previousWeek, '100.00');
+
+        $this->actingAs($this->admin)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('dashboard.supervisor_ranking.0.current', '200.00')
+                ->where('dashboard.supervisor_ranking.0.previous', '100.00')
+                ->where('dashboard.supervisor_ranking.0.variance', '0.00')
+                ->where('dashboard.supervisor_ranking.0.percent_change', 0)
+                ->where('dashboard.supervisor_ranking.0.direction', 'same'));
+    }
+
+    public function test_monthly_coverage_reports_saved_statuses_and_excludes_future_and_other_terminals(): void
+    {
+        [$viewer, $supervisor] = $this->supervisorAccount('Dashboard viewer');
+        $terminal = $this->terminalFor($supervisor, 'My terminal');
+        $missing = $this->terminalFor($supervisor, 'No reports yet');
+        $other = $this->terminalFor(Supervisor::query()->create(['name' => 'Other supervisor']), 'Other terminal');
+        $this->weekContaining('2026-10-21');
+
+        $this->report($terminal, $this->previousWeek, '100.00');
+        $this->report($terminal, $this->week, '99.00', ReportStatus::Draft);
+        $this->report($other, $this->week, '200.00');
+
+        $this->actingAs($viewer)->get(route('dashboard', ['period' => 'month', 'month' => '2026-10']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('dashboard.terminals', 2)
+                ->has('dashboard.report_coverage.weeks', 2)
+                ->where('dashboard.report_coverage.weeks.0.id', $this->previousWeek->id)
+                ->where('dashboard.report_coverage.weeks.1.id', $this->week->id)
+                ->where("dashboard.report_coverage.statuses.{$terminal->id}.{$this->previousWeek->id}", 'approved')
+                ->where("dashboard.report_coverage.statuses.{$terminal->id}.{$this->week->id}", 'draft')
+                ->missing("dashboard.report_coverage.statuses.{$missing->id}")
+                ->missing("dashboard.report_coverage.statuses.{$other->id}")
+                ->where('dashboard.totals.sales.current', '100.00'));
+    }
+
     public function test_monthly_ridership_consolidates_by_week_vehicle_terminal_and_supervisor(): void
     {
         $supervisor = Supervisor::query()->create(['name' => 'Edith Beltran']);

@@ -258,28 +258,16 @@ export default function WeeklyReports({
                     >
                         <div className="space-y-4">
                             <ListFilters
+                                key={week.id}
                                 action="/reports"
+                                reportingWeeks={{
+                                    selected: week,
+                                    options: weeks,
+                                }}
                                 searchLabel={t('Search by terminal')}
                                 search={filters.q}
                                 filtered={filtered}
                                 selects={[
-                                    ...(weeks.length > 0
-                                        ? [
-                                              {
-                                                  name: 'week',
-                                                  label: 'Reporting week',
-                                                  value: String(week.id),
-                                                  options: weeks.map(
-                                                      (item) => ({
-                                                          value: String(
-                                                              item.id,
-                                                          ),
-                                                          label: item.label,
-                                                      }),
-                                                  ),
-                                              },
-                                          ]
-                                        : []),
                                     ...(showTabs
                                         ? [
                                               {

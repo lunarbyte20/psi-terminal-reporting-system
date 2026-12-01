@@ -66,9 +66,11 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
+            "npm run build",
             "npm run check",
             "npm run types:check",
             "npm run test:i18n",
+            "npm run test:report-calendar",
             "@test"
         ],
         "types:check": [

@@ -19,7 +19,7 @@ class AuditLogController extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        Gate::authorize('administer');
+        Gate::authorize('manage-system-access');
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'user' => ['nullable', 'integer'],

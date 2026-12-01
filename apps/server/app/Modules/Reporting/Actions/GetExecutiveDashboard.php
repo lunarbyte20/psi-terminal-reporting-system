@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
 class GetExecutiveDashboard
 {
     /** @return array<string, mixed> */
-    public function execute(User $viewer, ReportingWeek $week): array
+    public function execute(User $viewer, ReportingWeek $week, bool $includeCoverage = false): array
     {
         $previousWeek = $week->previous();
 
@@ -39,6 +39,7 @@ class GetExecutiveDashboard
             $previousWeek === null ? collect() : collect([$previousWeek]),
             $previousWeek?->summary(),
             $week,
+            $includeCoverage,
         );
     }
 
@@ -51,7 +52,7 @@ class GetExecutiveDashboard
     }
 
     /** @return array<string, mixed> */
-    public function executeForMonth(User $viewer, int $year, int $month): array
+    public function executeForMonth(User $viewer, int $year, int $month, bool $includeCoverage = false): array
     {
         $weeks = ReportingWeek::query()
             ->whereDate('starts_on', '<=', now()->toDateString())
@@ -76,7 +77,7 @@ class GetExecutiveDashboard
             'days' => $prev->daysInMonth,
         ];
 
-        return $this->build($viewer, $weeks, $previousWeeks, $prevSummary, $weeks->last());
+        return $this->build($viewer, $weeks, $previousWeeks, $prevSummary, $weeks->last(), $includeCoverage);
     }
 
     /**
@@ -91,6 +92,7 @@ class GetExecutiveDashboard
         Collection $previousWeeks,
         ?array $previousSummary,
         ?ReportingWeek $trendEndWeek,
+        bool $includeCoverage,
     ): array {
         $supervisorScope = $viewer->hasRoleOf(Role::Supervisor) ? ($viewer->supervisor->id ?? 0) : null;
         $weekIds = $weeks->pluck('id');
@@ -98,7 +100,10 @@ class GetExecutiveDashboard
 
         $current = $this->approvedSales($weekIds, $supervisorScope);
         $previous = $previousIds->isEmpty() ? [] : $this->approvedSales($previousIds, $supervisorScope);
-        $terminals = $this->terminalRows($weekIds, $current, $previous, $supervisorScope);
+        $statuses = $includeCoverage || $weekIds->count() === 1
+            ? $this->reportStatuses($weekIds, $supervisorScope)
+            : [];
+        $terminals = $this->terminalRows($weekIds, $current, $previous, $supervisorScope, $statuses);
 
         $currentTotal = array_sum(array_column($current, 'cents'));
         $previousTotal = $previousIds->isEmpty() || $previous === [] ? null : array_sum(array_column($previous, 'cents'));
@@ -121,7 +126,32 @@ class GetExecutiveDashboard
             'ridership_by_vehicle_type' => $ridership,
             'terminals' => $terminals,
             'trend' => $trendEndWeek === null ? [] : $this->weeklyTrend($trendEndWeek, $supervisorScope),
+            ...($includeCoverage ? [
+                'report_coverage' => [
+                    'weeks' => $weeks->map(fn (ReportingWeek $week) => $week->summary())->values()->all(),
+                    'statuses' => array_intersect_key($statuses, array_flip(array_column($terminals, 'terminal_id'))),
+                ],
+            ] : []),
         ];
+    }
+
+    /**
+     * @param  Collection<int, int>  $weekIds
+     * @return array<int, array<int, value-of<ReportStatus>>>
+     */
+    private function reportStatuses(Collection $weekIds, ?int $supervisorScope): array
+    {
+        $statuses = [];
+        $reports = WeeklyReport::query()
+            ->whereIn('reporting_week_id', $weekIds)
+            ->when($supervisorScope !== null, fn (Builder $query) => $query->whereHas('terminal', fn (Builder $terminal) => $terminal->where('supervisor_id', $supervisorScope)))
+            ->get(['terminal_id', 'reporting_week_id', 'status']);
+
+        foreach ($reports as $report) {
+            $statuses[$report->terminal_id][$report->reporting_week_id] = $report->status->value;
+        }
+
+        return $statuses;
     }
 
     /**
@@ -161,9 +191,10 @@ class GetExecutiveDashboard
      * @param  Collection<int, int>  $weekIds
      * @param  array<int, array{terminal_id: int, supervisor_id: int|null, cents: int}>  $current
      * @param  array<int, array{terminal_id: int, supervisor_id: int|null, cents: int}>  $previous
+     * @param  array<int, array<int, value-of<ReportStatus>>>  $statuses
      * @return list<array<string, mixed>>
      */
-    private function terminalRows(Collection $weekIds, array $current, array $previous, ?int $supervisorScope): array
+    private function terminalRows(Collection $weekIds, array $current, array $previous, ?int $supervisorScope, array $statuses): array
     {
         $terminals = Terminal::query()
             ->with('supervisor:id,name')
@@ -172,9 +203,6 @@ class GetExecutiveDashboard
             ->orderBy('name')
             ->get(['id', 'name', 'supervisor_id']);
 
-        $statuses = $weekIds->count() === 1
-            ? WeeklyReport::query()->where('reporting_week_id', $weekIds->first())->pluck('status', 'terminal_id')
-            : collect();
         $supervisorNames = $this->supervisorNames(array_merge($current, $previous));
 
         $rows = [];
@@ -183,15 +211,15 @@ class GetExecutiveDashboard
             $before = $previous[$terminal->id] ?? null;
             $supervisorId = $now['supervisor_id'] ?? $terminal->supervisor_id;
             $status = $weekIds->count() === 1
-                ? $statuses->get($terminal->id)
-                : ($now !== null ? ReportStatus::Approved : null);
+                ? ($statuses[$terminal->id][$weekIds->first()] ?? null)
+                : ($now !== null ? ReportStatus::Approved->value : null);
 
             $rows[] = [
                 'terminal_id' => $terminal->id,
                 'terminal' => $terminal->name,
                 'supervisor_id' => $supervisorId,
                 'supervisor' => $supervisorNames[$supervisorId] ?? $terminal->supervisor?->name,
-                'status' => $status instanceof ReportStatus ? $status->value : null,
+                'status' => $status,
                 'counted' => $now !== null,
                 'sales_cents' => $now['cents'] ?? null,
                 ...($now === null
@@ -221,12 +249,12 @@ class GetExecutiveDashboard
         $groups = [];
         foreach ($current as $row) {
             $id = $row['supervisor_id'] ?? 0;
-            $groups[$id] ??= ['current' => 0, 'previous' => 0, 'has_previous' => false, 'terminals' => 0];
+            $groups[$id] ??= ['current' => 0, 'matched_current' => 0, 'matched_previous' => null, 'terminals' => 0];
             $groups[$id]['current'] += $row['cents'];
             $groups[$id]['terminals']++;
             if (isset($previous[$row['terminal_id']])) {
-                $groups[$id]['previous'] += $previous[$row['terminal_id']]['cents'];
-                $groups[$id]['has_previous'] = true;
+                $groups[$id]['matched_current'] += $row['cents'];
+                $groups[$id]['matched_previous'] = ($groups[$id]['matched_previous'] ?? 0) + $previous[$row['terminal_id']]['cents'];
             }
         }
 
@@ -238,8 +266,8 @@ class GetExecutiveDashboard
                 'supervisor' => $names[$id] ?? 'Unassigned',
                 'reporting_terminals' => $group['terminals'],
                 'sales_cents' => $group['current'],
-                // Compare like with like: only terminals approved in both weeks.
-                ...SalesComparison::compare($group['current'], $group['has_previous'] ? $group['previous'] : null),
+                ...SalesComparison::compare($group['matched_current'], $group['matched_previous']),
+                'current' => Money::fromCents($group['current']),
             ];
         }
         usort($ranking, fn (array $a, array $b) => $b['sales_cents'] <=> $a['sales_cents'] ?: strcmp($a['supervisor'], $b['supervisor']));

@@ -81,7 +81,11 @@ export default function UserAccounts({
             header: t('Role'),
             cell: ({ row }) => (
                 <div>
-                    <p>{row.original.role ?? t('No role')}</p>
+                    <p>
+                        {row.original.role
+                            ? t(row.original.role)
+                            : t('No role')}
+                    </p>
                     {row.original.supervisor && (
                         <p className="text-xs text-muted-foreground">
                             {row.original.supervisor}
@@ -186,13 +190,25 @@ export default function UserAccounts({
                 <RequirementGuide
                     title={t('Accounts guide')}
                     summary={t(
-                        'Accounts are created here only; nobody can register themselves.',
+                        'Super Admin manages sign-in accounts and access roles from this page.',
                     )}
                     items={[
                         {
-                            label: t('Admin'),
+                            label: t('Super Admin'),
                             detail: t(
-                                'Manages accounts, terminals, supervisors and approves reports.',
+                                'Manages user access and reviews the system audit log.',
+                            ),
+                        },
+                        {
+                            label: t('Operations Admin'),
+                            detail: t(
+                                'Manages terminals, supervisors, reports, issues, and evaluations.',
+                            ),
+                        },
+                        {
+                            label: t('Accounting Admin'),
+                            detail: t(
+                                'Reserved for the future Accounting module.',
                             ),
                         },
                         {

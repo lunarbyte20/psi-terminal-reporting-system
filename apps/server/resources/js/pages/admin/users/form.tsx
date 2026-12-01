@@ -46,11 +46,22 @@ export default function UserAccountFormPage({
     temporaryPassword: string | null;
 }) {
     useLocale();
-    const [role, setRole] = useState(account?.role ?? 'supervisor');
+    const [name, setName] = useState(account?.name ?? '');
+    const [role, setRole] = useState(account?.role ?? roles[0]?.value ?? '');
     const [supervisorId, setSupervisorId] = useState(
         account?.supervisor_id ? String(account.supervisor_id) : '',
     );
     const title = account ? account.name : t('Add account');
+
+    function handleSupervisorChange(nextId: string) {
+        setSupervisorId(nextId);
+        if (name.trim() === '') {
+            const match = supervisors.find((s) => String(s.id) === nextId);
+            if (match) {
+                setName(match.name);
+            }
+        }
+    }
 
     return (
         <>
@@ -122,7 +133,10 @@ export default function UserAccountFormPage({
                                             error: errors.name,
                                         })}
                                         name="name"
-                                        defaultValue={account?.name}
+                                        value={name}
+                                        onChange={(e) =>
+                                            setName(e.target.value)
+                                        }
                                         maxLength={120}
                                         autoComplete="off"
                                     />
@@ -207,7 +221,7 @@ export default function UserAccountFormPage({
                                         <SearchableSelect
                                             id="supervisor_id"
                                             value={supervisorId}
-                                            onChange={setSupervisorId}
+                                            onChange={handleSupervisorChange}
                                             options={supervisors.map(
                                                 (supervisor) => ({
                                                     value: String(

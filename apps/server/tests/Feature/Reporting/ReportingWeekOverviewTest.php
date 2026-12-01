@@ -67,4 +67,25 @@ class ReportingWeekOverviewTest extends TestCase
 
         $this->actingAs($supUser)->get(route('admin.reporting-weeks.index'))->assertForbidden();
     }
+
+    public function test_operations_admin_can_manually_add_a_single_reporting_week_and_overlaps_are_rejected(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+
+        $this->actingAs($admin)->post(route('admin.reporting-weeks.store-manual'), [
+            'starts_on' => '2026-11-02',
+            'ends_on' => '2026-11-08',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('reporting_weeks', [
+            'starts_on' => '2026-11-02',
+            'ends_on' => '2026-11-08',
+            'due_on' => '2026-11-09',
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.reporting-weeks.store-manual'), [
+            'starts_on' => '2026-11-05',
+            'ends_on' => '2026-11-12',
+        ])->assertSessionHasErrors('starts_on');
+    }
 }

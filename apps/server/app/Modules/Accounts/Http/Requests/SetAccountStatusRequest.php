@@ -9,7 +9,7 @@ class SetAccountStatusRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::allows('administer');
+        return Gate::allows('manage-accounts');
     }
 
     /** @return array<string, mixed> */

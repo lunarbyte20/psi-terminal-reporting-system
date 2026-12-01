@@ -7,6 +7,7 @@ use App\Modules\Evaluations\Models\ManagementEvaluation;
 use App\Modules\Reporting\Models\ReportingWeek;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\CreatesPsiRecords;
 use Tests\TestCase;
@@ -84,35 +85,40 @@ class ManagementEvaluationTest extends TestCase
             ->assertSessionHasErrors(['recommendations.0' => 'Keep each recommendation under 1,000 characters.']);
     }
 
-    public function test_detailed_sections_are_saved_blank_ones_dropped_and_unknown_keys_rejected(): void
+    public function test_old_detailed_sections_are_hidden_and_preserved_when_saving_an_evaluation(): void
     {
         $admin = $this->userWithRole(Role::Admin);
+        $legacySections = ['operational' => 'Dispatchers covered peak hours.'];
+        $record = ManagementEvaluation::query()->create([
+            'reporting_week_id' => $this->week->id,
+            'evaluation' => 'Initial evaluation.',
+            'recommendations' => ['Continue monitoring'],
+            'sections' => $legacySections,
+            'prepared_by' => $admin->id,
+        ]);
 
-        $this->actingAs($admin)->put(route('evaluation.update', $this->week), [
-            'sections' => [
-                'operational' => 'Dispatchers covered peak hours.',
-                'financial' => '   ',
-                'ceo_decisions' => 'Approve PITX booth repair.',
-            ],
-        ])->assertRedirect(route('evaluation.show', ['week' => $this->week->id]));
-
-        $record = ManagementEvaluation::query()->sole();
-        $this->assertSame([
-            'operational' => 'Dispatchers covered peak hours.',
-            'ceo_decisions' => 'Approve PITX booth repair.',
-        ], $record->sections);
+        $payload = ['evaluation' => 'Updated evaluation.', 'recommendations' => ['Continue monitoring']];
+        $this->actingAs($admin)->put(route('evaluation.update', $this->week), $payload)
+            ->assertRedirect(route('evaluation.show', ['week' => $this->week->id]));
+        $this->assertSame($legacySections, $record->refresh()->sections);
 
         $ceo = $this->userWithRole(Role::Ceo);
-        $this->actingAs($ceo)->get(route('evaluation.show', ['week' => $this->week->id]))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('evaluation.sections', [
-                    'operational' => 'Dispatchers covered peak hours.',
-                    'ceo_decisions' => 'Approve PITX booth repair.',
-                ])
-                ->has('sectionOptions', 10));
+        foreach ([$admin, $ceo] as $viewer) {
+            $this->actingAs($viewer)->get(route('evaluation.show', ['week' => $this->week->id]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->where('evaluation.evaluation', 'Updated evaluation.')
+                    ->missing('evaluation.sections')
+                    ->missing('sectionOptions'));
+        }
 
         $this->actingAs($admin)->put(route('evaluation.update', $this->week), [
-            'sections' => ['nonexistent_section' => 'Nope'],
-        ])->assertSessionHasErrors(['sections']);
+            ...$payload,
+            'sections' => ['operational' => 'Stale client content.'],
+        ])->assertRedirect();
+        $this->assertSame($legacySections, $record->refresh()->sections);
+        $this->assertSame(1, DB::table('activity_log')
+            ->where('description', 'evaluation.updated')
+            ->where('subject_id', $record->id)
+            ->count());
     }
 }

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Audit\RecordChange;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Replaces a forgotten password with a one-time temporary password and signs
@@ -13,11 +14,17 @@ use Illuminate\Support\Str;
  */
 class IssueTemporaryPassword
 {
-    public function __construct(private readonly RecordChange $audit) {}
+    public function __construct(private readonly RecordChange $audit, private readonly AuthorizeSystemAccessChange $authorize) {}
 
     public function execute(User $actor, User $user): string
     {
         return DB::transaction(function () use ($actor, $user): string {
+            $this->authorize->execute($actor, null, $user);
+            $user = User::query()->lockForUpdate()->findOrFail($user->id);
+            if ($user->is($actor)) {
+                throw ValidationException::withMessages(['password' => __('Change your own password in Security settings.')]);
+            }
+
             $password = Str::password(14, symbols: false);
             $user->forceFill(['password' => $password, 'must_change_password' => true, 'remember_token' => Str::random(60)])->save();
             DB::table('sessions')->where('user_id', $user->id)->delete();

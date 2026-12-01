@@ -18,6 +18,9 @@ export type Auth = {
     /** For showing navigation only; the server checks every action again. */
     can: {
         administer: boolean;
+        accessOperations: boolean;
+        manageAccounts: boolean;
+        manageSystemAccess: boolean;
         viewAllTerminals: boolean;
     };
 };

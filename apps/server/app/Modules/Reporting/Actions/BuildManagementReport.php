@@ -3,7 +3,6 @@
 namespace App\Modules\Reporting\Actions;
 
 use App\Models\User;
-use App\Modules\Evaluations\Enums\EvaluationSection;
 use App\Modules\Evaluations\Models\ManagementEvaluation;
 use App\Modules\Issues\Actions\CountIssuesByStatus;
 use App\Modules\Issues\Actions\GetIssueSnapshot;
@@ -47,14 +46,13 @@ class BuildManagementReport
     {
         $labels = $period->weeks->mapWithKeys(fn ($week) => [$week->id => $week->label()]);
         $order = $period->weeks->pluck('id')->flip();
-        $sections = EvaluationSection::options();
 
         return array_values(ManagementEvaluation::query()
             ->with('preparer:id,name')
             ->whereIn('reporting_week_id', $period->weeks->pluck('id'))
             ->get()
             ->sortBy(fn (ManagementEvaluation $evaluation) => $order[$evaluation->reporting_week_id] ?? 0)
-            ->map(function (ManagementEvaluation $evaluation) use ($labels, $sections): array {
+            ->map(function (ManagementEvaluation $evaluation) use ($labels): array {
                 $rows = [];
                 $add = function (string $matter, ?string $text) use (&$rows): void {
                     if ($text !== null && trim($text) !== '') {
@@ -64,9 +62,6 @@ class BuildManagementReport
 
                 $add('Key Issues and Concerns', $evaluation->key_concerns);
                 $add('Overall Evaluation', $evaluation->evaluation);
-                foreach ($sections as $section) {
-                    $add($section['label'], $evaluation->sections[$section['key']] ?? null);
-                }
                 $recommendations = array_values(array_filter(
                     array_map('trim', $evaluation->recommendations ?? []),
                     fn (string $item) => $item !== '',

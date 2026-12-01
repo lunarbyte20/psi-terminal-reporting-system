@@ -17,6 +17,9 @@ abstract class ModuleServiceProvider extends ServiceProvider
     /** @var list<string|class-string> */
     public const PROTECTED_MIDDLEWARE = ['web', 'auth', 'verified', EnsureAccountIsActive::class, RequirePasswordChange::class];
 
+    /** @var list<string> */
+    protected const MODULE_MIDDLEWARE = [];
+
     abstract protected function modulePath(): string;
 
     public function boot(): void
@@ -24,7 +27,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
         $routes = $this->modulePath().'/routes/web.php';
 
         if (is_file($routes)) {
-            Route::middleware(self::PROTECTED_MIDDLEWARE)->group($routes);
+            Route::middleware([...self::PROTECTED_MIDDLEWARE, ...static::MODULE_MIDDLEWARE])->group($routes);
         }
     }
 }

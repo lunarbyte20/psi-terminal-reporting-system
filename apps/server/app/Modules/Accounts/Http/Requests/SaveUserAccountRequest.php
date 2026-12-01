@@ -12,18 +12,37 @@ class SaveUserAccountRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::allows('administer');
+        if (! Gate::allows('manage-accounts')) {
+            return false;
+        }
+
+        $allowed = Role::manageableBy($this->user());
+        $targetUser = $this->route('user');
+        if ($targetUser instanceof User) {
+            $existingRole = $targetUser->primaryRole();
+            if ($existingRole === null || ! in_array($existingRole, $allowed, true)) {
+                return false;
+            }
+        }
+
+        $requestedRole = is_string($this->input('role')) ? Role::tryFrom($this->input('role')) : null;
+        if ($requestedRole !== null && ! in_array($requestedRole, $allowed, true)) {
+            return false;
+        }
+
+        return true;
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
         $user = $this->route('user');
+        $allowedRoles = array_map(fn (Role $role) => $role->value, Role::manageableBy($this->user()));
 
         return [
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user instanceof User ? $user->id : null)],
-            'role' => ['required', Rule::enum(Role::class)],
+            'role' => ['required', Rule::in($allowedRoles)],
             'supervisor_id' => ['nullable', 'integer', Rule::requiredIf($this->input('role') === Role::Supervisor->value)],
         ];
     }

@@ -17,14 +17,15 @@ use Illuminate\Validation\ValidationException;
  */
 class SaveUserAccount
 {
-    public function __construct(private readonly RecordChange $audit) {}
+    public function __construct(private readonly RecordChange $audit, private readonly AuthorizeSystemAccessChange $authorize) {}
 
     /** @return array{user: User, temporary_password: string|null} */
     public function execute(User $actor, ?User $user, string $name, string $email, Role $role, ?int $supervisorId): array
     {
         return DB::transaction(function () use ($actor, $user, $name, $email, $role, $supervisorId): array {
             $creating = $user === null;
-            $user ??= new User;
+            $this->authorize->execute($actor, $role, $creating ? null : $user);
+            $user = $user === null ? new User : User::query()->lockForUpdate()->findOrFail($user->id);
 
             if (! $creating && $user->is($actor) && $role !== $user->primaryRole()) {
                 throw ValidationException::withMessages(['role' => __('You cannot change your own role.')]);

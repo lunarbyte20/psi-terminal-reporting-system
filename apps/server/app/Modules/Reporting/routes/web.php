@@ -19,7 +19,8 @@ use App\Modules\Reporting\Http\Controllers\SendWeeklyReportRemindersController;
 use App\Modules\Reporting\Http\Controllers\WeeklyReportController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('dashboard', DashboardController::class)->name('dashboard');
+// The shared sign-in URL redirects system roles before loading operational data.
+Route::get('dashboard', DashboardController::class)->withoutMiddleware('can:access-operations')->name('dashboard');
 // {period} is a reporting week id ("42") or a month ("2026-11").
 Route::get('dashboard/{period}/terminal-sales.csv', ExportTerminalSalesController::class)
     ->where('period', ResolveReportPeriod::PATTERN)->middleware('throttle:30,1')->name('dashboard.export');
@@ -49,6 +50,7 @@ Route::prefix('reports')->name('reports.')->group(function (): void {
 Route::middleware('can:administer')->prefix('admin/reporting-weeks')->name('admin.reporting-weeks.')->group(function (): void {
     Route::get('/', [ReportingWeekController::class, 'index'])->name('index');
     Route::post('/', [ReportingWeekController::class, 'store'])->middleware('throttle:20,1')->name('store');
+    Route::post('manual', [ReportingWeekController::class, 'storeManual'])->middleware('throttle:20,1')->name('store-manual');
 });
 
 Route::middleware('can:administer')->prefix('admin/report-settings')->name('admin.report-settings.')->group(function (): void {

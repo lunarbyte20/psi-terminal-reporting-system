@@ -8,16 +8,10 @@ import {
     Minus,
 } from 'lucide-react';
 import { PageHeader, Panel } from '@/components/page-header';
+import { ReportPeriodPicker } from '@/components/report-period-picker';
 import { SearchableSelect } from '@/components/searchable-select';
 import { TerminalIssues } from '@/components/terminal-issues';
 import { Button } from '@/components/ui/button';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { formatCount, formatPercent, formatPeso } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type {
@@ -164,23 +158,16 @@ export default function MonthlyTerminalSummary({
                         <span className="text-xs font-medium text-muted-foreground">
                             {t('Month')}
                         </span>
-                        <Select
-                            value={selectedMonth}
-                            onValueChange={(val) =>
-                                navigate(selectedTerminalId, val)
+                        <ReportPeriodPicker
+                            action="/reports/monthly"
+                            selection={{ kind: 'month', month: selectedMonth }}
+                            months={months}
+                            query={
+                                selectedTerminalId === null
+                                    ? undefined
+                                    : { terminal: selectedTerminalId }
                             }
-                        >
-                            <SelectTrigger className="w-full">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {months.map((m) => (
-                                    <SelectItem key={m.value} value={m.value}>
-                                        {m.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        />
                     </div>
                     {summary && (
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground lg:justify-end">

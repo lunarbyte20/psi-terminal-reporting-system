@@ -1,10 +1,63 @@
+import { useId, useState } from 'react';
+import { Input } from '@/components/ui/input';
 import { t, useLocale } from '@/lib/i18n';
 import { formatPeso } from '@/lib/format';
 import { ChangeText } from './change-text';
+import {
+    nextTableSort,
+    SortableTableHeader,
+    type TableSort,
+} from './sortable-table-header';
 import type { SupervisorResult } from './types';
+
+type Column =
+    | 'rank'
+    | 'supervisor'
+    | 'current'
+    | 'previous'
+    | 'percent_change'
+    | 'reporting_terminals';
+
+const headings: { column: Column; label: string; numeric?: boolean }[] = [
+    { column: 'rank', label: '#' },
+    { column: 'supervisor', label: 'Supervisor' },
+    { column: 'current', label: 'Sales', numeric: true },
+    { column: 'previous', label: 'Previous', numeric: true },
+    { column: 'percent_change', label: 'Change', numeric: true },
+    { column: 'reporting_terminals', label: 'Sites', numeric: true },
+];
+
+function compareRows(
+    a: SupervisorResult,
+    b: SupervisorResult,
+    sort: TableSort<Column>,
+): number {
+    const left = a[sort.column];
+    const right = b[sort.column];
+    if (left === null) return right === null ? 0 : 1;
+    if (right === null) return -1;
+    const difference =
+        sort.column === 'supervisor'
+            ? String(left).localeCompare(String(right))
+            : Number(left) - Number(right);
+
+    return sort.descending ? -difference : difference;
+}
 
 export function SupervisorRanking({ rows }: { rows: SupervisorResult[] }) {
     useLocale();
+    const inputId = useId();
+    const [search, setSearch] = useState('');
+    const [sort, setSort] = useState<TableSort<Column>>({
+        column: 'rank',
+        descending: false,
+    });
+    const visible = rows
+        .filter((row) =>
+            row.supervisor.toLowerCase().includes(search.trim().toLowerCase()),
+        )
+        .sort((a, b) => compareRows(a, b, sort) || a.rank - b.rank);
+
     if (rows.length === 0) {
         return (
             <p className="py-3 text-sm text-muted-foreground">
@@ -15,9 +68,26 @@ export function SupervisorRanking({ rows }: { rows: SupervisorResult[] }) {
 
     return (
         <>
+            <p className="mb-2 text-xs text-muted-foreground">
+                {t(
+                    'Changes compare terminals with approved reports in both periods.',
+                )}
+            </p>
+            <div className="mb-3 max-w-xs print:hidden">
+                <label htmlFor={inputId} className="sr-only">
+                    {t('Search supervisors')}
+                </label>
+                <Input
+                    id={inputId}
+                    value={search}
+                    maxLength={100}
+                    placeholder={t('Search supervisors')}
+                    onChange={(event) => setSearch(event.target.value)}
+                />
+            </div>
             {/* Phones: one compact line per supervisor instead of a wide table. */}
             <ol className="divide-y sm:hidden print:hidden">
-                {rows.map((row) => (
+                {visible.map((row) => (
                     <li
                         key={row.supervisor_id ?? 'none'}
                         className="flex items-center gap-3 py-2.5"
@@ -55,28 +125,35 @@ export function SupervisorRanking({ rows }: { rows: SupervisorResult[] }) {
             </ol>
             <div className="hidden overflow-x-auto sm:block print:block!">
                 <table className="w-full text-xs whitespace-nowrap">
-                    <thead className="bg-[#fafaff] text-[9px] tracking-wider text-muted-foreground uppercase dark:bg-muted">
+                    <thead className="bg-muted/60 text-muted-foreground">
                         <tr>
-                            <th className="px-2.5 py-2.5 text-left">#</th>
-                            <th className="px-2.5 py-2.5 text-left">
-                                {t('Supervisor')}
-                            </th>
-                            <th className="px-2.5 py-2.5 text-right">
-                                {t('Sales')}
-                            </th>
-                            <th className="px-2.5 py-2.5 text-right">
-                                {t('Previous')}
-                            </th>
-                            <th className="px-2.5 py-2.5 text-right">
-                                {t('Change')}
-                            </th>
-                            <th className="px-2.5 py-2.5 text-right">
-                                {t('Sites')}
-                            </th>
+                            {headings.map(({ column, label, numeric }) => (
+                                <SortableTableHeader
+                                    key={column}
+                                    label={t(label)}
+                                    numeric={numeric}
+                                    direction={
+                                        sort.column === column
+                                            ? sort.descending
+                                                ? 'descending'
+                                                : 'ascending'
+                                            : undefined
+                                    }
+                                    onSort={() =>
+                                        setSort(
+                                            nextTableSort(
+                                                sort,
+                                                column,
+                                                numeric ?? false,
+                                            ),
+                                        )
+                                    }
+                                />
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((row) => (
+                        {visible.map((row) => (
                             <tr
                                 key={row.supervisor_id ?? 'none'}
                                 className="border-b last:border-0"
@@ -119,6 +196,11 @@ export function SupervisorRanking({ rows }: { rows: SupervisorResult[] }) {
                     </tbody>
                 </table>
             </div>
+            {visible.length === 0 && (
+                <p className="py-3 text-sm text-muted-foreground">
+                    {t('No supervisors match this search.')}
+                </p>
+            )}
         </>
     );
 }

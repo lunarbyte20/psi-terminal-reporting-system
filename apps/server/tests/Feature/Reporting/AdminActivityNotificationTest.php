@@ -36,6 +36,7 @@ class AdminActivityNotificationTest extends TestCase
     public function test_admin_is_notified_when_supervisor_saves_or_submits_a_report(): void
     {
         $admin = $this->userWithRole(Role::Admin);
+        $system = $this->userWithRole(Role::SuperAdmin);
         [$supUser, $sup] = $this->supervisorAccount('Wilfredo Permejo');
         $terminal = $this->terminalFor($sup, 'SM Sta. Rosa');
 
@@ -67,6 +68,7 @@ class AdminActivityNotificationTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame(2, $admin->unreadNotifications()->count());
+        $this->assertSame(0, $system->notifications()->count());
         // Notification ids are random UUIDs and both rows can share a timestamp, so look the submission up by its title, not by order.
         $this->assertEqualsCanonicalizing(
             ['Weekly report updated: :terminal', 'Weekly report submitted: :terminal'],

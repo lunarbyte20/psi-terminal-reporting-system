@@ -112,10 +112,10 @@ class DashboardExportsAndPeriodsTest extends TestCase
                 ->component('dashboard/management-report')
                 ->where('period.kind', 'week')
                 // The evaluation arrives as table rows: Management Matter | Evaluation / Recommendation.
+                ->has('evaluations.0.rows', 3)
                 ->where('evaluations.0.rows.0', ['matter' => 'Key Issues and Concerns', 'text' => 'Power outage', 'items' => []])
                 ->where('evaluations.0.rows.1.text', 'Handled well.')
-                ->where('evaluations.0.rows.2.text', 'All shifts covered.')
-                ->where('evaluations.0.rows.3', ['matter' => 'Recommendations', 'text' => null, 'items' => ['Install backup UPS']])
+                ->where('evaluations.0.rows.2', ['matter' => 'Recommendations', 'text' => null, 'items' => ['Install backup UPS']])
                 ->where('statusSummary.total', 0)
                 ->where('signatories.submitted_to_name', 'Mr. Ferdinand P. Oroza'));
 
@@ -171,6 +171,13 @@ class DashboardExportsAndPeriodsTest extends TestCase
     public function test_management_report_pdf_falls_back_to_print_html_when_no_browser_binary_exists(): void
     {
         $ceo = $this->userWithRole(Role::Ceo);
+        ManagementEvaluation::query()->create([
+            'reporting_week_id' => $this->week->id,
+            'evaluation' => 'Weekly evaluation text.',
+            'recommendations' => [],
+            'sections' => ['operational' => 'Historical operations text.'],
+            'prepared_by' => $this->userWithRole(Role::Admin)->id,
+        ]);
 
         $this->mock(RenderHtmlToPdf::class, function ($mock): void {
             $mock->shouldReceive('hasBrowserBinary')->once()->andReturn(false);
@@ -180,6 +187,8 @@ class DashboardExportsAndPeriodsTest extends TestCase
             ->get(route('dashboard.management-report-pdf', $this->week))
             ->assertOk()
             ->assertSee('Print / Save as PDF')
-            ->assertSee('Executive Management Report');
+            ->assertSee('Executive Management Report')
+            ->assertSee('Weekly evaluation text.')
+            ->assertDontSee('Historical operations text.');
     }
 }

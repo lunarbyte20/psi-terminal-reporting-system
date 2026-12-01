@@ -6,11 +6,13 @@ Status: version 1 built. Agreed decisions are below; unresolved behavior stays i
 
 | Role | Can do |
 | --- | --- |
-| Admin | Everything: accounts, terminals, supervisors, vehicle types, reporting weeks; encode any report and save-and-approve it; review submitted reports; reopen approved reports; manage all issues; write the evaluation; read the audit log. |
+| Super Admin | Manage sign-in accounts, role assignments, password resets, and activation. Read the system audit log. |
+| Operations Admin | Manage terminals, supervisors, vehicle types, reporting weeks, and report signatories. Encode, approve, return, and reopen reports, manage issues, and write evaluations. |
+| Accounting Admin | Assignable role for the future Accounting module. The account currently opens an Accounting workspace with a pending-module message. |
 | CEO, General Manager, COO | Read everything (dashboard, reports, issues, evaluation, history, exports). Change nothing. |
 | Supervisor | Encode and submit reports for terminals currently assigned to them; read their past reports; raise and update issues for their own terminals. No access to the evaluation or administration. |
 
-There is one Admin (Sarah). Accounts are created by the Admin only; a new account gets a one-time temporary password that must be changed at first sign-in. Deactivated accounts cannot sign in and are signed out immediately.
+Sarah keeps her existing account as Operations Admin. The first Super Admin is a separate named account created through a private server prompt. Super Admin can invite users and assign roles, including Operations Admin and Accounting Admin. Web-created accounts receive a one-time temporary password to replace at first sign-in. Deactivated accounts cannot sign in and are signed out immediately. Operational notifications go to active Operations Admin accounts. Operations Admin creates supervisor records, and Super Admin links sign-in accounts through User accounts.
 
 ## Master data
 
@@ -43,6 +45,8 @@ Monday to Sunday, cut at month end (e.g. Oct 1–4, Oct 26–31), due the follow
 - Charts: sales distribution by supervisor (donut), weekly sales trend (last eight weeks, short weeks faded), terminal sales comparison (this week against last), and ridership by vehicle type.
 - Monthly Ridership consolidates approved ridership for a calendar month by reporting week, vehicle type, supervisor (the one on each report) and terminal.
 - Dashboard supports viewing by **Week** or by **Month** (aggregating approved reports across the calendar month vs the previous month).
+- The period picker uses one selectable range per started reporting week, including short weeks cut at month boundaries, and one selection per calendar month containing started weeks. Dashboard offers both modes. Weekly Reports and Evaluation offer weeks, and Monthly Ridership and Monthly Terminal Summary offer months. Weekly Reports applies the week with its other filters.
+- Report coverage shows each visible terminal's saved report status for each started week in the selected period. The saved count includes drafts, and a missing report has its own marker. The terminal breakdown supports terminal search, supervisor and report-status filters, and sortable columns. In the monthly view a status filter matches any started week in that month.
 - Excel export provides a native `.xlsx` workbook (Terminal Breakdown + Ridership by Vehicle sheets) as well as CSV (UTF-8 with BOM).
 - Print / Save PDF uses 8.5 × 13 in portrait paper with 0.5 in margins, including a dedicated two-column **Management report (PDF)** view combining dashboard KPIs, rankings, ridership, issues, and the week's evaluation.
 - Supervisors see dashboard figures and history for their own terminals only.
@@ -53,7 +57,7 @@ Fields: key issue, action plan, responsible person, department, target date, sta
 
 ## Evaluation & Recommendations
 
-One per reporting week, written by the Admin: key issues and concerns, evaluation, a numbered list of recommendations (at least five suggested, not enforced), and optional detailed operational/departmental sections. Read-only for management; hidden from supervisors.
+The Admin writes one evaluation per reporting week with key issues and concerns, an overall assessment, and a numbered list of recommendations (at least five suggested, with no minimum enforced). Management has read-only access. The management report and PDF use the same fields. Previously saved detailed sections are retained as historical data.
 
 ## Enhancements agreed 2026-11-21
 
@@ -110,4 +114,4 @@ the matching labeled legend.
 
 ## Open decisions
 
-None currently pending for v1.
+Should the dashboard offer arbitrary ranges, quarters or years? If so, define which complete reporting weeks are included and how comparison periods and exports should work. Daily totals require daily source data.

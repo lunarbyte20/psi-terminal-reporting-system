@@ -9,7 +9,6 @@ import {
     RequiredLegend,
 } from '@/components/form-field';
 import { Input } from '@/components/ui/input';
-import { AccountSection, type LinkedAccount } from './account-section';
 import { TerminalPicker, type TerminalOption } from './terminal-picker';
 
 type SupervisorForm = { id: number; name: string; phone: string | null };
@@ -21,7 +20,7 @@ export default function SupervisorFormPage({
     account,
     returnTo,
 }: {
-    account: LinkedAccount;
+    account: { email: string } | null;
     supervisor: SupervisorForm | null;
     terminals: TerminalOption[];
     assignedTerminalIds: number[];
@@ -117,10 +116,16 @@ export default function SupervisorFormPage({
                                                 />
                                             </FormField>
                                         </FormSection>
-                                        <AccountSection
-                                            account={account}
-                                            errors={errors}
-                                        />
+                                        <FormSection
+                                            title={t('Sign-in account')}
+                                        >
+                                            <p className="text-sm text-muted-foreground">
+                                                {account?.email ??
+                                                    t(
+                                                        'Super Admin can create a sign-in account after the supervisor is saved.',
+                                                    )}
+                                            </p>
+                                        </FormSection>
                                     </div>
                                     <div className="lg:col-span-7">
                                         <FormSection

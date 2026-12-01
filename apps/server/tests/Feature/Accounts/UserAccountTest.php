@@ -3,8 +3,10 @@
 namespace Tests\Feature\Accounts;
 
 use App\Models\User;
+use App\Modules\Accounts\Actions\SetAccountStatus;
 use App\Modules\Accounts\Enums\Role;
 use App\Modules\Terminals\Models\Supervisor;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -16,7 +18,7 @@ class UserAccountTest extends TestCase
 {
     use CreatesPsiRecords, RefreshDatabase;
 
-    public function test_admin_creates_a_supervisor_account_with_a_one_time_password(): void
+    public function test_operations_admin_creates_a_supervisor_account_with_a_one_time_password(): void
     {
         $admin = $this->userWithRole(Role::Admin);
         $supervisor = Supervisor::query()->create(['name' => 'Rhoda Maquiling']);
@@ -70,7 +72,7 @@ class UserAccountTest extends TestCase
 
     public function test_deactivated_accounts_cannot_sign_in_and_are_signed_out(): void
     {
-        $admin = $this->userWithRole(Role::Admin);
+        $admin = $this->userWithRole(Role::SuperAdmin);
         $manager = $this->userWithRole(Role::GeneralManager, ['email' => 'gm@example.com']);
 
         $this->actingAs($admin)->post(route('admin.users.status', $manager), ['active' => false])->assertRedirect();
@@ -83,22 +85,23 @@ class UserAccountTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_admin_cannot_lock_themselves_out(): void
+    public function test_super_admin_cannot_lock_themselves_out(): void
     {
-        $admin = $this->userWithRole(Role::Admin);
+        $admin = $this->userWithRole(Role::SuperAdmin);
 
         $this->actingAs($admin)->post(route('admin.users.status', $admin), ['active' => false])->assertSessionHasErrors('status');
+        $this->actingAs($admin)->post(route('admin.users.reset-password', $admin))->assertSessionHasErrors('password');
         $this->actingAs($admin)->put(route('admin.users.update', $admin), [
             'name' => $admin->name, 'email' => $admin->email, 'role' => Role::Ceo->value,
         ])->assertSessionHasErrors('role');
 
         $this->assertTrue($admin->fresh()?->isActive());
-        $this->assertSame(Role::Admin, $admin->fresh()?->primaryRole());
+        $this->assertSame(Role::SuperAdmin, $admin->fresh()?->primaryRole());
     }
 
     public function test_password_reset_issues_a_new_temporary_password(): void
     {
-        $admin = $this->userWithRole(Role::Admin);
+        $admin = $this->userWithRole(Role::SuperAdmin);
         $coo = $this->userWithRole(Role::Coo);
 
         $this->actingAs($admin)->post(route('admin.users.reset-password', $coo))->assertRedirect(route('admin.users.edit', $coo));
@@ -107,9 +110,9 @@ class UserAccountTest extends TestCase
         $this->assertTrue($coo->fresh()?->must_change_password);
     }
 
-    public function test_only_the_admin_manages_accounts(): void
+    public function test_role_scoped_account_management_boundaries(): void
     {
-        foreach ([Role::Ceo, Role::GeneralManager, Role::Coo] as $role) {
+        foreach ([Role::Ceo, Role::GeneralManager, Role::Coo, Role::AccountingStaff] as $role) {
             $viewer = $this->userWithRole($role);
             $this->actingAs($viewer)->get(route('admin.users.index'))->assertForbidden();
             $this->actingAs($viewer)->post(route('admin.users.store'), [
@@ -119,5 +122,130 @@ class UserAccountTest extends TestCase
 
         [$supervisorUser] = $this->supervisorAccount();
         $this->actingAs($supervisorUser)->get(route('admin.users.index'))->assertForbidden();
+
+        // Super Admin cannot create Supervisor or Accounting Staff accounts.
+        $super = $this->userWithRole(Role::SuperAdmin);
+        $unclaimed = Supervisor::query()->create(['name' => 'Unclaimed Sup']);
+        $this->actingAs($super)->post(route('admin.users.store'), [
+            'name' => 'Unclaimed Sup', 'email' => 'sup@example.test', 'role' => Role::Supervisor->value, 'supervisor_id' => $unclaimed->id,
+        ])->assertForbidden();
+        $this->actingAs($super)->post(route('admin.users.store'), [
+            'name' => 'Staff', 'email' => 'staff@example.test', 'role' => Role::AccountingStaff->value,
+        ])->assertForbidden();
+
+        // Accounting Admin can create Accounting Staff only.
+        $accountingAdmin = $this->userWithRole(Role::AccountingAdmin);
+        $this->actingAs($accountingAdmin)->post(route('admin.users.store'), [
+            'name' => 'Bookkeeper', 'email' => 'bookkeeper@example.test', 'role' => Role::AccountingStaff->value,
+        ])->assertRedirect();
+        $this->assertSame(Role::AccountingStaff, User::query()->where('email', 'bookkeeper@example.test')->firstOrFail()->primaryRole());
+        $this->actingAs($accountingAdmin)->post(route('admin.users.store'), [
+            'name' => 'Forbidden Sup', 'email' => 'fsup@example.test', 'role' => Role::Supervisor->value, 'supervisor_id' => $unclaimed->id,
+        ])->assertForbidden();
+        $this->actingAs($accountingAdmin)->post(route('admin.users.store'), [
+            'name' => 'Forbidden Admin', 'email' => 'fadmin@example.test', 'role' => Role::Admin->value,
+        ])->assertForbidden();
+    }
+
+    public function test_operations_admin_cannot_change_system_access_and_retains_operational_permissions(): void
+    {
+        $operations = $this->userWithRole(Role::Admin);
+        $super = $this->userWithRole(Role::SuperAdmin);
+
+        $this->actingAs($operations)->get(route('admin.terminals.index'))->assertOk();
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('auth.can.administer', true)
+            ->where('auth.can.accessOperations', true)
+            ->where('auth.can.manageSystemAccess', false));
+
+        $this->actingAs($operations)->get(route('admin.users.edit', $super))->assertForbidden();
+        $this->put(route('admin.users.update', $operations), [
+            'name' => $operations->name, 'email' => $operations->email, 'role' => Role::SuperAdmin->value,
+        ])->assertForbidden();
+        $this->post(route('admin.users.status', $super), ['active' => false])->assertForbidden();
+        $this->post(route('admin.users.reset-password', $super))->assertForbidden();
+        $this->assertSame(Role::Admin, $operations->fresh()?->primaryRole());
+        $this->assertTrue($super->fresh()?->isActive());
+
+        $this->actingAs($super)->post(route('admin.users.store'), [
+            'name' => 'Second System Administrator',
+            'email' => 'second-admin@example.test',
+            'role' => Role::SuperAdmin->value,
+        ])->assertRedirect();
+        $invite = User::query()->where('email', 'second-admin@example.test')->firstOrFail();
+        $this->assertSame(Role::SuperAdmin, $invite->primaryRole());
+        $this->assertTrue($invite->must_change_password);
+    }
+
+    public function test_system_and_accounting_roles_do_not_enter_operations(): void
+    {
+        $super = $this->userWithRole(Role::SuperAdmin);
+        $this->actingAs($super)->post(route('admin.users.store'), [
+            'name' => 'Accounting Office',
+            'email' => 'accounting@example.test',
+            'role' => Role::AccountingAdmin->value,
+        ])->assertRedirect();
+        $accounting = User::query()->where('email', 'accounting@example.test')->firstOrFail();
+        $this->assertSame(Role::AccountingAdmin, $accounting->primaryRole());
+        $accounting->forceFill(['must_change_password' => false])->save();
+
+        foreach ([$super, $accounting] as $user) {
+            $this->actingAs($user)->get(route('dashboard'))->assertRedirect(route('workspace'));
+            $this->get(route('workspace'))->assertInertia(fn (Assert $page) => $page
+                ->component('accounts/workspace')
+                ->where('auth.can.administer', false)
+                ->where('auth.can.accessOperations', false)
+                ->where('auth.can.manageSystemAccess', $user->is($super))
+                ->where('issueTags', [])
+                ->where('notifications', null));
+
+            foreach (['reports.index', 'reports.monthly', 'history.index', 'ridership.index', 'issues.index', 'evaluation.show', 'admin.terminals.index'] as $route) {
+                $this->get(route($route))->assertForbidden();
+            }
+            $this->post(route('admin.supervisors.store'), ['name' => 'Forbidden'])->assertForbidden();
+            $this->get(route('dashboard.export', '2026-10'))->assertForbidden();
+            $this->post(route('notifications.read-all'))->assertForbidden();
+        }
+
+        $this->actingAs($super)->get(route('admin.audit-log'))->assertOk();
+        $this->actingAs($accounting)->get(route('admin.audit-log'))->assertForbidden();
+        $this->assertDatabaseMissing('supervisors', ['name' => 'Forbidden']);
+    }
+
+    public function test_permission_is_rechecked_when_an_account_change_reaches_the_transaction(): void
+    {
+        $actor = $this->userWithRole(Role::SuperAdmin);
+        $target = $this->userWithRole(Role::SuperAdmin);
+        $actor->load('roles');
+        User::query()->findOrFail($actor->id)->syncRoles([Role::Admin->value]);
+
+        $this->expectException(AuthorizationException::class);
+        try {
+            app(SetAccountStatus::class)->execute($actor, $target, false);
+        } finally {
+            $this->assertTrue($target->fresh()?->isActive());
+        }
+    }
+
+    public function test_first_super_admin_is_bootstrapped_without_changing_the_operations_admin(): void
+    {
+        $operations = $this->userWithRole(Role::Admin);
+        $password = 'Bootstrap-Only-Test-2026!';
+        $this->artisan('psi:bootstrap-admin', ['--super-admin' => true])
+            ->expectsQuestion('Full name', 'System Owner')
+            ->expectsQuestion('Email address', 'OWNER@example.test')
+            ->expectsQuestion('Password (hidden)', $password)
+            ->expectsQuestion('Confirm password (hidden)', $password)
+            ->assertSuccessful();
+
+        $owner = User::query()->where('email', 'owner@example.test')->firstOrFail();
+        $this->assertSame(Role::SuperAdmin, $owner->primaryRole());
+        $this->assertTrue(Hash::check($password, $owner->password));
+        $this->assertSame(Role::Admin, $operations->fresh()?->primaryRole());
+        $this->assertDatabaseHas('activity_log', ['description' => 'account.bootstrapped', 'subject_id' => $owner->id]);
+        $this->assertStringNotContainsString($password, (string) json_encode(Activity::query()->get()->toArray()));
+
+        $this->artisan('psi:bootstrap-admin', ['--super-admin' => true])->assertFailed();
+        $this->assertSame(1, User::role(Role::SuperAdmin->value)->count());
     }
 }

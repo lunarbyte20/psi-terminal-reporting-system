@@ -1,6 +1,5 @@
 <?php
 
-use App\Modules\Accounts\Enums\Role;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -10,11 +9,13 @@ use Illuminate\Support\Facades\DB;
  */
 return new class extends Migration
 {
+    private const ROLES = ['admin', 'ceo', 'general_manager', 'coo', 'supervisor'];
+
     public function up(): void
     {
-        foreach (Role::cases() as $role) {
+        foreach (self::ROLES as $role) {
             DB::table('roles')->insertOrIgnore([
-                'name' => $role->value,
+                'name' => $role,
                 'guard_name' => 'web',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -26,7 +27,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::table('roles')->whereIn('name', array_column(Role::cases(), 'value'))->delete();
+        DB::table('roles')->whereIn('name', self::ROLES)->delete();
         app()['cache']->forget(config('permission.cache.key'));
     }
 };

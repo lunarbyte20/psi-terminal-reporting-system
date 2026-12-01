@@ -38,24 +38,28 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $canAccessOperations = $user !== null && Gate::forUser($user)->allows('access-operations');
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'locale' => app()->getLocale(),
-            'issueTags' => fn () => $user === null ? [] : IssueTag::query()->orderBy('name')->limit(500)->get(['id', 'name', 'color', 'archived_at']),
+            'issueTags' => fn () => $canAccessOperations ? IssueTag::query()->orderBy('name')->limit(500)->get(['id', 'name', 'color', 'archived_at']) : [],
             'auth' => [
                 'user' => $user,
                 'role' => $user?->primaryRole()?->label(),
                 // Navigation only; every route still checks its own permission.
                 'can' => [
                     'administer' => $user !== null && Gate::forUser($user)->allows('administer'),
+                    'accessOperations' => $canAccessOperations,
+                    'manageAccounts' => $user !== null && Gate::forUser($user)->allows('manage-accounts'),
+                    'manageSystemAccess' => $user !== null && Gate::forUser($user)->allows('manage-system-access'),
                     'viewAllTerminals' => $user !== null && Gate::forUser($user)->allows('view-all-terminals'),
                 ],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // Bell in the header: unread count and the latest few, two small indexed queries.
-            'notifications' => fn () => $user === null ? null : [
+            'notifications' => fn () => $user === null || ! $canAccessOperations ? null : [
                 'unread' => $user->unreadNotifications()->count(),
                 'items' => $user->notifications()->latest()->limit(6)->get()
                     ->map(fn ($notification) => [

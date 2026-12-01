@@ -15,6 +15,7 @@ use App\Modules\Terminals\Models\Terminal;
 use App\Modules\Terminals\Models\VehicleType;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Builds a 4- or 5-week monthly summary for one terminal from approved
@@ -204,7 +205,7 @@ class GetMonthlyTerminalSummary
 
     private function authorize(User $viewer, Terminal $terminal): void
     {
-        if ($viewer->hasRoleOf(Role::Admin, Role::Ceo, Role::GeneralManager, Role::Coo)) {
+        if (Gate::forUser($viewer)->allows('view-all-terminals')) {
             return;
         }
 

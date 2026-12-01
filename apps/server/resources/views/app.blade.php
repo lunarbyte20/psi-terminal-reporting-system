@@ -32,8 +32,14 @@
             }
         </style>
 
+        <meta name="theme-color" content="#1a1990">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="default">
+        <meta name="apple-mobile-web-app-title" content="PSI Reporting">
+
+        <link rel="manifest" href="/manifest.webmanifest">
         <link rel="icon" href="/images/psi-logo.png" type="image/png">
-        <link rel="apple-touch-icon" href="/images/psi-logo.png">
+        <link rel="apple-touch-icon" href="/images/pwa-icon-192.png">
 
         @fonts
 
@@ -45,5 +51,12 @@
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
+        <script>
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('/sw.js').catch(function () {});
+                });
+            }
+        </script>
     </body>
 </html>

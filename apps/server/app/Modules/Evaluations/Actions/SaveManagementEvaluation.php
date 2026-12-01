@@ -17,18 +17,16 @@ class SaveManagementEvaluation
 {
     public function __construct(private readonly RecordChange $audit) {}
 
-    private const AUDITED = ['key_concerns', 'evaluation', 'recommendations', 'sections'];
+    private const AUDITED = ['key_concerns', 'evaluation', 'recommendations'];
 
     /**
      * @param  list<string>  $recommendations
-     * @param  array<string, string>  $sections  detailed sections keyed by EvaluationSection value; blanks are dropped
      */
-    public function execute(User $actor, ReportingWeek $week, ?string $keyConcerns, ?string $evaluation, array $recommendations, array $sections = []): ManagementEvaluation
+    public function execute(User $actor, ReportingWeek $week, ?string $keyConcerns, ?string $evaluation, array $recommendations): ManagementEvaluation
     {
         $recommendations = array_values(array_filter(array_map('trim', $recommendations), fn (string $item) => $item !== ''));
-        $sections = array_filter(array_map('trim', $sections), fn (string $text) => $text !== '');
 
-        return DB::transaction(function () use ($actor, $week, $keyConcerns, $evaluation, $recommendations, $sections): ManagementEvaluation {
+        return DB::transaction(function () use ($actor, $week, $keyConcerns, $evaluation, $recommendations): ManagementEvaluation {
             $record = ManagementEvaluation::query()->where('reporting_week_id', $week->id)->lockForUpdate()->first();
             $creating = $record === null;
             $record ??= new ManagementEvaluation(['reporting_week_id' => $week->id, 'prepared_by' => $actor->id]);
@@ -38,7 +36,6 @@ class SaveManagementEvaluation
                 'key_concerns' => $keyConcerns,
                 'evaluation' => $evaluation,
                 'recommendations' => $recommendations,
-                'sections' => $sections === [] ? null : $sections,
             ]);
             if (! $creating && ! $record->isDirty()) {
                 return $record;

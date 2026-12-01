@@ -11,15 +11,17 @@ class ListUserAccountsRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return Gate::allows('administer');
+        return Gate::allows('manage-accounts');
     }
 
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        $allowedRoles = array_map(fn (Role $role) => $role->value, Role::manageableBy($this->user()));
+
         return [
             'q' => ['nullable', 'string', 'max:100'],
-            'role' => ['nullable', Rule::in(['all', ...array_column(Role::cases(), 'value')])],
+            'role' => ['nullable', Rule::in(['all', ...$allowedRoles])],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'all'])],
         ];
     }

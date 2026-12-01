@@ -2,9 +2,9 @@
 
 namespace App\Modules\Evaluations;
 
-use App\Support\Modules\ModuleServiceProvider;
+use App\Support\Modules\OperationsModuleServiceProvider;
 
-class EvaluationsServiceProvider extends ModuleServiceProvider
+class EvaluationsServiceProvider extends OperationsModuleServiceProvider
 {
     protected function modulePath(): string
     {

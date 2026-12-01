@@ -3,6 +3,7 @@ import { Form, Link } from '@inertiajs/react';
 import { SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { SearchableSelect } from '@/components/searchable-select';
+import { ReportPeriodPicker } from '@/components/report-period-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,7 +15,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import type { Option } from '@/types';
+import type { Option, ReportingWeek } from '@/types';
 
 export type SelectFilter = {
     name: string;
@@ -36,6 +37,7 @@ export function ListFilters({
     selects,
     hidden = {},
     filtered,
+    reportingWeeks,
 }: {
     action: string;
     searchLabel: string;
@@ -43,6 +45,7 @@ export function ListFilters({
     selects: SelectFilter[];
     hidden?: Record<string, string>;
     filtered: boolean;
+    reportingWeeks?: { selected: ReportingWeek; options: ReportingWeek[] };
 }) {
     useLocale();
     const [values, setValues] = useState<Record<string, string>>(() =>
@@ -54,6 +57,9 @@ export function ListFilters({
         (select) => values[select.name] !== ANY,
     ).length;
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [pickedWeek, setPickedWeek] = useState<ReportingWeek | undefined>(
+        reportingWeeks?.selected,
+    );
 
     return (
         <Form
@@ -113,6 +119,18 @@ export function ListFilters({
                     mobileOpen ? 'grid' : 'hidden md:contents',
                 )}
             >
+                {reportingWeeks && pickedWeek && (
+                    <div className="col-span-2 space-y-1">
+                        <p className="text-xs font-medium">
+                            {t('Reporting week')}
+                        </p>
+                        <ReportPeriodPicker
+                            selection={{ kind: 'week', week: pickedWeek }}
+                            weeks={reportingWeeks.options}
+                            onWeekSelect={setPickedWeek}
+                        />
+                    </div>
+                )}
                 {selects.map((select) => (
                     <div
                         key={select.name}
@@ -175,6 +193,9 @@ export function ListFilters({
                     </div>
                 ))}
             </div>
+            {pickedWeek && (
+                <input type="hidden" name="week" value={pickedWeek.id} />
+            )}
             {Object.entries(hidden).map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
             ))}

@@ -38,6 +38,10 @@ php artisan route:cache
 php artisan view:cache
 ```
 
+### First Super Admin on a deployment
+
+After running the migrations, run `php artisan psi:bootstrap-admin --super-admin` privately on the server. Enter a named account and its password in the prompts. Sign in as that account and verify access to **User accounts** and **Audit log** before handing over the release. Existing `admin` assignments keep their operational access, and the migration creates the role without assigning any account to it.
+
 ## 3. Scheduler (Cron)
 
 Add a single cron entry running every minute:

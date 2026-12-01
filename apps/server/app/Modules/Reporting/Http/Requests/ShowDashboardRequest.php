@@ -4,7 +4,7 @@ namespace App\Modules\Reporting\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Every signed-in role may open the dashboard; GetExecutiveDashboard limits supervisors to their own terminals. */
+/** The shared sign-in destination validates filters before dispatching to the right workspace. */
 class ShowDashboardRequest extends FormRequest
 {
     public function authorize(): bool

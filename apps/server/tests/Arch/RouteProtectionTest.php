@@ -28,11 +28,30 @@ class RouteProtectionTest extends TestCase
         $this->assertGreaterThan(30, $checked);
     }
 
-    public function test_admin_routes_are_limited_to_the_admin(): void
+    public function test_administration_routes_require_the_appropriate_access(): void
     {
         foreach (Route::getRoutes() as $route) {
-            if (str_starts_with($route->getName() ?? '', 'admin.')) {
-                $this->assertContains('can:administer', $route->gatherMiddleware(), (string) $route->getName());
+            $name = $route->getName() ?? '';
+            if (str_starts_with($name, 'admin.')) {
+                $expected = match (true) {
+                    $name === 'admin.audit-log' => 'can:manage-system-access',
+                    str_starts_with($name, 'admin.users.') => 'can:manage-accounts',
+                    default => 'can:administer',
+                };
+                $this->assertContains($expected, $route->gatherMiddleware(), $name);
+            }
+        }
+    }
+
+    public function test_operational_modules_require_operational_access(): void
+    {
+        foreach (Route::getRoutes() as $route) {
+            $action = $route->getActionName();
+            $module = explode('\\', $action)[2] ?? '';
+            if (str_starts_with($action, 'App\\Modules\\')
+                && in_array($module, ['Reporting', 'Terminals', 'Issues', 'Evaluations'], true)
+                && $route->getName() !== 'dashboard') {
+                $this->assertContains('can:access-operations', $route->gatherMiddleware(), $route->uri());
             }
         }
     }

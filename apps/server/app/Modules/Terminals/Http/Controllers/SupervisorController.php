@@ -3,7 +3,7 @@
 namespace App\Modules\Terminals\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Terminals\Actions\SaveSupervisorProfile;
+use App\Modules\Terminals\Actions\SaveSupervisor;
 use App\Modules\Terminals\Actions\SetRecordArchived;
 use App\Modules\Terminals\Http\Requests\ListRecordsRequest;
 use App\Modules\Terminals\Http\Requests\SaveSupervisorRequest;
@@ -47,11 +47,13 @@ class SupervisorController extends Controller
         ]);
     }
 
-    public function store(SaveSupervisorRequest $request, SaveSupervisorProfile $action): RedirectResponse
+    public function store(SaveSupervisorRequest $request, SaveSupervisor $action): RedirectResponse
     {
-        $result = $action->execute($request->user(), null, $request->string('name')->toString(), $request->input('phone'), $request->terminalIds(), $request->accountEmail());
+        $supervisor = $action->execute($request->user(), null, $request->string('name')->toString(), $request->input('phone'), $request->terminalIds());
 
-        return $this->afterSave($result, 'Supervisor added.', route('admin.supervisors.show', $result['supervisor'], false));
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Supervisor added.']);
+
+        return to_route('admin.supervisors.show', $supervisor);
     }
 
     public function show(Supervisor $supervisor): Response
@@ -71,10 +73,6 @@ class SupervisorController extends Controller
                 ->select(['id', 'name', 'location', 'archived_at'])
                 ->orderByRaw('archived_at is not null')->orderBy('name')
                 ->limit(100)->get(),
-            // Shown once, right after the account was created from the supervisor form.
-            'temporaryPassword' => $supervisor->user !== null && (int) session('temporaryPasswordFor') === $supervisor->user->id
-                ? session('temporaryPassword')
-                : null,
         ]);
     }
 
@@ -93,32 +91,12 @@ class SupervisorController extends Controller
         ]);
     }
 
-    public function update(SaveSupervisorRequest $request, Supervisor $supervisor, SaveSupervisorProfile $action): RedirectResponse
+    public function update(SaveSupervisorRequest $request, Supervisor $supervisor, SaveSupervisor $action): RedirectResponse
     {
-        $result = $action->execute($request->user(), $supervisor, $request->string('name')->toString(), $request->input('phone'), $request->terminalIds(), $request->accountEmail());
+        $action->execute($request->user(), $supervisor, $request->string('name')->toString(), $request->input('phone'), $request->terminalIds());
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Supervisor changes saved.']);
 
-        return $this->afterSave($result, 'Supervisor changes saved.', ReturnUrl::within($request->input('return_to'), '/admin/supervisors', route('admin.supervisors.show', $supervisor, false)));
-    }
-
-    /**
-     * A new account's one-time password is shown on the supervisor's page, so
-     * that is where the Admin lands; otherwise they return to where they were.
-     *
-     * @param  array{supervisor: Supervisor, temporary_password: string|null}  $result
-     */
-    private function afterSave(array $result, string $message, string $returnTo): RedirectResponse
-    {
-        if ($result['temporary_password'] === null) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
-
-            return redirect($returnTo);
-        }
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supervisor saved and sign-in account created. Share the one-time password shown on this page.')]);
-
-        return to_route('admin.supervisors.show', $result['supervisor'])
-            ->with('temporaryPassword', $result['temporary_password'])
-            ->with('temporaryPasswordFor', $result['supervisor']->user_id);
+        return redirect(ReturnUrl::within($request->input('return_to'), '/admin/supervisors', route('admin.supervisors.show', $supervisor, false)));
     }
 
     public function archive(SetArchivedRequest $request, Supervisor $supervisor, SetRecordArchived $action): RedirectResponse

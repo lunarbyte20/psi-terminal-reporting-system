@@ -1,4 +1,5 @@
 import { t, useLocale } from '@/lib/i18n';
+import { useState } from 'react';
 import { formatCount, formatPeso } from '@/lib/format';
 import type { SupervisorResult, TerminalResult } from './types';
 
@@ -99,10 +100,15 @@ export function DonutChart({
     empty: string;
 }) {
     useLocale();
+    const [hoveredKey, setHoveredKey] = useState<string | null>(null);
     const total = slices.reduce((sum, slice) => sum + slice.value, 0);
     if (total === 0) {
         return <p className="py-3 text-sm text-muted-foreground">{empty}</p>;
     }
+    const activeSlice =
+        hoveredKey !== null
+            ? (slices.find((s) => s.key === hoveredKey) ?? null)
+            : null;
 
     const cx = 190;
     const cy = 105;
@@ -159,17 +165,20 @@ export function DonutChart({
     resolveSideY(rightCallouts, 18, 192, 24);
 
     return (
-        <div className="@container">
-            <div className="flex flex-col items-center gap-4 @md:flex-row @md:items-start">
+        <div className="space-y-3">
+            <div className="relative">
                 <svg
                     viewBox="0 0 380 210"
-                    className="h-auto w-full max-w-[320px] shrink-0 print:max-w-[260px]"
+                    className="mx-auto h-auto w-full max-w-[340px]"
                     role="img"
                     aria-label={t(ariaLabel)}
+                    onMouseLeave={() => setHoveredKey(null)}
                 >
                     <g className="chart-pie">
-                        {paths.map(({ slice, color, d }) =>
-                            d === null ? (
+                        {paths.map(({ slice, color, d }) => {
+                            const dimmed =
+                                hoveredKey !== null && hoveredKey !== slice.key;
+                            return d === null ? (
                                 <circle
                                     key={slice.key}
                                     cx={cx}
@@ -178,6 +187,12 @@ export function DonutChart({
                                     fill={color}
                                     stroke="#ffffff"
                                     strokeWidth="1.5"
+                                    opacity={dimmed ? 0.45 : 1}
+                                    className="cursor-pointer transition-opacity"
+                                    onMouseEnter={() =>
+                                        setHoveredKey(slice.key)
+                                    }
+                                    onClick={() => setHoveredKey(slice.key)}
                                 />
                             ) : (
                                 <path
@@ -186,9 +201,15 @@ export function DonutChart({
                                     fill={color}
                                     stroke="#ffffff"
                                     strokeWidth="1.5"
+                                    opacity={dimmed ? 0.45 : 1}
+                                    className="cursor-pointer transition-opacity"
+                                    onMouseEnter={() =>
+                                        setHoveredKey(slice.key)
+                                    }
+                                    onClick={() => setHoveredKey(slice.key)}
                                 />
-                            ),
-                        )}
+                            );
+                        })}
                     </g>
                     {callouts.map((c) => (
                         <g
@@ -229,32 +250,45 @@ export function DonutChart({
                         </g>
                     ))}
                 </svg>
-                <ul className="w-full min-w-0 space-y-1.5 text-xs @md:w-auto @md:flex-1 print:space-y-0.5 print:text-[10px]">
-                    {slices.map((slice, index) => (
-                        <li key={slice.key} className="flex items-center gap-2">
-                            <span
-                                aria-hidden="true"
-                                className="size-2.5 shrink-0 rounded-full"
-                                style={{
-                                    background:
-                                        CHART_COLORS[
-                                            index % CHART_COLORS.length
-                                        ],
-                                }}
-                            />
-                            <span className="min-w-0 flex-1 truncate">
-                                {t(slice.label)}
-                            </span>
-                            <span className="shrink-0 text-muted-foreground tabular-nums">
-                                {((slice.value / total) * 100).toFixed(1)}%
-                            </span>
-                            <span className="shrink-0 text-right font-medium tabular-nums">
-                                {slice.display}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+                {activeSlice && (
+                    <div className="pointer-events-none absolute top-1 left-1/2 z-10 -translate-x-1/2 rounded-md border bg-card/95 px-2.5 py-1.5 text-[11px] shadow-md backdrop-blur-xs">
+                        <div className="font-semibold text-foreground">
+                            {t(activeSlice.label)}
+                        </div>
+                        <div className="text-primary tabular-nums">
+                            {activeSlice.display} ·{' '}
+                            {((activeSlice.value / total) * 100).toFixed(1)}%
+                        </div>
+                    </div>
+                )}
             </div>
+            <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t pt-3 text-xs">
+                {slices.map((slice, index) => (
+                    <li
+                        key={slice.key}
+                        className="flex cursor-pointer items-center gap-1.5"
+                        onMouseEnter={() => setHoveredKey(slice.key)}
+                        onMouseLeave={() => setHoveredKey(null)}
+                        onClick={() =>
+                            setHoveredKey((prev) =>
+                                prev === slice.key ? null : slice.key,
+                            )
+                        }
+                    >
+                        <span
+                            aria-hidden="true"
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{
+                                background:
+                                    CHART_COLORS[index % CHART_COLORS.length],
+                            }}
+                        />
+                        <span className="truncate font-medium">
+                            {t(slice.label)}
+                        </span>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }
@@ -345,10 +379,25 @@ export function SupervisorRankingChart({ rows }: { rows: SupervisorResult[] }) {
     );
 }
 
-/** Approved sales per reporting week, oldest to newest; short weeks are marked. */
+/** Smooth Catmull-Rom-like cubic bezier SVG path through points. */
+function smoothLinePath(points: { x: number; y: number }[]): string {
+    if (points.length === 0) return '';
+    if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[i];
+        const p1 = points[i + 1];
+        const cx = (p0.x + p1.x) / 2;
+        d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+    }
+    return d;
+}
+
+/** Approved sales or ridership per reporting week, oldest to newest; supports Bar & smooth Line views. */
 export function WeeklySalesTrendChart({
     weeks,
     selectedWeekId,
+    defaultMode = 'bar',
 }: {
     weeks: {
         week_id: number;
@@ -358,11 +407,19 @@ export function WeeklySalesTrendChart({
         ridership: number;
     }[];
     selectedWeekId: number;
+    defaultMode?: 'bar' | 'line';
 }) {
     useLocale();
-    const values = weeks.map((week) => amount(week.sales));
+    const [mode, setMode] = useState<'bar' | 'line'>(defaultMode);
+    const [metric, setMetric] = useState<'sales' | 'ridership'>('sales');
+    const [hovered, setHovered] = useState<number | null>(null);
+    const values = weeks.map((week) =>
+        metric === 'sales' ? amount(week.sales) : week.ridership,
+    );
     const largest = Math.max(1, ...values);
-    if (values.every((value) => value === 0)) {
+    if (
+        weeks.every((week) => amount(week.sales) === 0 && week.ridership === 0)
+    ) {
         return (
             <p className="py-3 text-sm text-muted-foreground">
                 {t('No approved sales in these weeks yet.')}
@@ -370,84 +427,255 @@ export function WeeklySalesTrendChart({
         );
     }
 
-    const width = 320;
+    const width = 360;
+    const padLeft = 42;
+    const padRight = 10;
+    const padTop = 14;
     const height = 150;
-    const step = width / weeks.length;
+    const plotWidth = width - padLeft - padRight;
+    const plotHeight = height - padTop;
+    const step = plotWidth / Math.max(1, weeks.length);
+    const formatVal = (v: number) =>
+        metric === 'sales' ? compactPeso(v) : formatCount(v);
+    const points = weeks.map((_, index) => {
+        const value = values[index];
+        const x =
+            weeks.length === 1
+                ? padLeft + plotWidth / 2
+                : padLeft + (index / (weeks.length - 1)) * plotWidth;
+        const y = height - (value / largest) * (plotHeight - 6);
+        return { x, y, value };
+    });
+    const curve = smoothLinePath(points);
+    const areaPath =
+        points.length > 0
+            ? `${curve} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`
+            : '';
+    const ticks = [0, 0.25, 0.5, 0.75, 1];
+    const activeIdx = hovered;
 
     return (
         <div className="space-y-2">
-            <svg
-                viewBox={`0 0 ${width} ${height + 30}`}
-                className="max-h-64 w-full print:max-h-48"
-                role="img"
-                aria-label={t('Weekly approved sales trend')}
-            >
-                <line
-                    x1="0"
-                    y1={height}
-                    x2={width}
-                    y2={height}
-                    className="stroke-border"
-                />
-                {weeks.map((week, index) => {
-                    const value = values[index];
-                    const barHeight = (value / largest) * (height - 18);
-                    const x = index * step + step * 0.18;
-                    const selected = week.week_id === selectedWeekId;
-
-                    return (
-                        <g key={week.week_id}>
-                            <title>{`${week.label}: ${formatPeso(week.sales)}${week.days !== 7 ? ` (${week.days}-day week)` : ''}`}</title>
-                            <rect
-                                x={x}
-                                y={height - barHeight}
-                                width={step * 0.64}
-                                height={barHeight}
-                                rx="3"
-                                className="chart-bar-y"
-                                style={{ animationDelay: `${index * 50}ms` }}
-                                fill={
-                                    selected ? CHART_COLORS[0] : CHART_COLORS[3]
-                                }
-                                opacity={week.days !== 7 ? 0.55 : 1}
+            <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+                <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-[11px]">
+                    <button
+                        type="button"
+                        onClick={() => setMetric('sales')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${metric === 'sales' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Sales')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setMetric('ridership')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${metric === 'ridership' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Ridership')}
+                    </button>
+                </div>
+                <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-[11px]">
+                    <button
+                        type="button"
+                        onClick={() => setMode('line')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${mode === 'line' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Line')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setMode('bar')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${mode === 'bar' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Bar')}
+                    </button>
+                </div>
+            </div>
+            <div className="relative">
+                <svg
+                    viewBox={`0 0 ${width} ${height + 28}`}
+                    className="max-h-64 w-full print:max-h-48"
+                    role="img"
+                    aria-label={t('Weekly approved sales trend')}
+                    onMouseLeave={() => setHovered(null)}
+                >
+                    <defs>
+                        <linearGradient
+                            id="trendAreaGrad"
+                            x1="0"
+                            y1="0"
+                            x2="0"
+                            y2="1"
+                        >
+                            <stop
+                                offset="0%"
+                                stopColor={CHART_COLORS[0]}
+                                stopOpacity="0.22"
                             />
-                            {value > 0 && (
+                            <stop
+                                offset="100%"
+                                stopColor={CHART_COLORS[0]}
+                                stopOpacity="0.01"
+                            />
+                        </linearGradient>
+                    </defs>
+                    {ticks.map((ratio) => {
+                        const y = height - ratio * (plotHeight - 6);
+                        return (
+                            <g key={ratio}>
+                                <line
+                                    x1={padLeft}
+                                    y1={y}
+                                    x2={width - padRight}
+                                    y2={y}
+                                    className="stroke-border/70"
+                                    strokeDasharray={
+                                        ratio === 0 ? undefined : '2 2'
+                                    }
+                                />
                                 <text
-                                    x={x + step * 0.32}
-                                    y={height - barHeight - 4}
-                                    textAnchor="middle"
-                                    className="fill-muted-foreground text-[8px]"
+                                    x={padLeft - 5}
+                                    y={y + 3}
+                                    textAnchor="end"
+                                    className="fill-muted-foreground text-[7.5px] tabular-nums"
                                 >
-                                    {compactPeso(value)}
+                                    {formatVal(largest * ratio)}
                                 </text>
-                            )}
-                            <text
-                                x={x + step * 0.32}
-                                y={height + 12}
-                                textAnchor="middle"
-                                className="fill-muted-foreground text-[7.5px]"
-                            >
-                                {week.label.split(/[–,]/)[0]}
-                            </text>
-                        </g>
-                    );
-                })}
-            </svg>
+                            </g>
+                        );
+                    })}
+                    {mode === 'line' ? (
+                        <>
+                            <path d={areaPath} fill="url(#trendAreaGrad)" />
+                            <path
+                                d={curve}
+                                fill="none"
+                                stroke={CHART_COLORS[0]}
+                                strokeWidth="2"
+                                strokeLinejoin="round"
+                                strokeLinecap="round"
+                            />
+                            {weeks.map((week, index) => {
+                                const { x, y } = points[index];
+                                const selected =
+                                    week.week_id === selectedWeekId ||
+                                    activeIdx === index;
+                                return (
+                                    <g
+                                        key={week.week_id}
+                                        className="cursor-pointer"
+                                        onMouseEnter={() => setHovered(index)}
+                                        onClick={() => setHovered(index)}
+                                    >
+                                        <rect
+                                            x={x - step / 2}
+                                            y={padTop}
+                                            width={step}
+                                            height={plotHeight}
+                                            fill="transparent"
+                                        />
+                                        <circle
+                                            cx={x}
+                                            cy={y}
+                                            r={selected ? 3.8 : 2.5}
+                                            fill={
+                                                selected
+                                                    ? CHART_COLORS[0]
+                                                    : '#ffffff'
+                                            }
+                                            stroke={CHART_COLORS[0]}
+                                            strokeWidth="1.8"
+                                        />
+                                        <text
+                                            x={x}
+                                            y={height + 14}
+                                            textAnchor="middle"
+                                            className="fill-muted-foreground text-[7.5px]"
+                                        >
+                                            {week.label.split(/[–,]/)[0]}
+                                        </text>
+                                    </g>
+                                );
+                            })}
+                        </>
+                    ) : (
+                        weeks.map((week, index) => {
+                            const value = values[index];
+                            const barHeight =
+                                (value / largest) * (plotHeight - 6);
+                            const x = padLeft + index * step + step * 0.18;
+                            const selected = week.week_id === selectedWeekId;
+
+                            return (
+                                <g
+                                    key={week.week_id}
+                                    className="cursor-pointer"
+                                    onMouseEnter={() => setHovered(index)}
+                                    onClick={() => setHovered(index)}
+                                >
+                                    <rect
+                                        x={x}
+                                        y={height - barHeight}
+                                        width={step * 0.64}
+                                        height={barHeight}
+                                        rx="3"
+                                        className="chart-bar-y"
+                                        style={{
+                                            animationDelay: `${index * 50}ms`,
+                                        }}
+                                        fill={
+                                            selected || activeIdx === index
+                                                ? CHART_COLORS[0]
+                                                : CHART_COLORS[3]
+                                        }
+                                        opacity={week.days !== 7 ? 0.55 : 1}
+                                    />
+                                    <text
+                                        x={x + step * 0.32}
+                                        y={height + 14}
+                                        textAnchor="middle"
+                                        className="fill-muted-foreground text-[7.5px]"
+                                    >
+                                        {week.label.split(/[–,]/)[0]}
+                                    </text>
+                                </g>
+                            );
+                        })
+                    )}
+                </svg>
+                {activeIdx !== null && weeks[activeIdx] && (
+                    <div
+                        className="pointer-events-none absolute top-2 z-10 rounded-md border bg-card/95 px-2.5 py-1.5 text-[11px] shadow-md backdrop-blur-xs"
+                        style={{
+                            left: `${Math.min(72, Math.max(12, ((mode === 'line' ? points[activeIdx].x : padLeft + activeIdx * step + step * 0.5) / width) * 100))}%`,
+                            transform: 'translateX(-50%)',
+                        }}
+                    >
+                        <div className="font-semibold text-foreground">
+                            {weeks[activeIdx].label}
+                        </div>
+                        <div className="text-primary tabular-nums">
+                            {metric === 'sales'
+                                ? `${t('Sales')}: ${formatPeso(weeks[activeIdx].sales)}`
+                                : `${t('Ridership')}: ${formatCount(weeks[activeIdx].ridership)}`}
+                        </div>
+                    </div>
+                )}
+            </div>
             <p className="text-xs text-muted-foreground">
                 {t(
-                    'Approved sales only. Faded bars are short weeks at a month edge; the dark bar is the selected week.',
+                    'Approved data only. Switch between Sales / Ridership and Line / Bar views.',
                 )}
             </p>
         </div>
     );
 }
 
-/** Each terminal's sales this week next to last week's, highest first. */
+/** Each terminal's sales this week next to last week's, with interactive tooltip and view filter. */
 export function TerminalComparisonChart({ rows }: { rows: TerminalResult[] }) {
     useLocale();
-    const counted = [...rows]
-        .filter((row) => row.counted)
-        .sort((a, b) => amount(b.current) - amount(a.current));
+    const [view, setView] = useState<'top10' | 'highest' | 'lowest'>('highest');
+    const [hoveredId, setHoveredId] = useState<number | null>(null);
+    const counted = [...rows].filter((row) => row.counted);
     if (counted.length === 0) {
         return (
             <p className="py-3 text-sm text-muted-foreground">
@@ -455,62 +683,134 @@ export function TerminalComparisonChart({ rows }: { rows: TerminalResult[] }) {
             </p>
         );
     }
+    const sorted = [...counted].sort((a, b) =>
+        view === 'lowest'
+            ? amount(a.current) - amount(b.current)
+            : amount(b.current) - amount(a.current),
+    );
+    const visible = view === 'top10' ? sorted.slice(0, 10) : sorted;
     const largest = Math.max(
         1,
-        ...counted.flatMap((row) => [
+        ...visible.flatMap((row) => [
             amount(row.current),
             amount(row.previous),
         ]),
     );
+    const activeRow =
+        hoveredId !== null
+            ? (visible.find((r) => r.terminal_id === hoveredId) ?? null)
+            : null;
 
     return (
         <div className="space-y-3">
-            <div className="flex gap-4 text-xs text-muted-foreground">
-                <span className="flex items-center gap-1.5">
-                    <span
-                        aria-hidden="true"
-                        className="h-2 w-4 rounded bg-[var(--chart-series-1,#1a1990)]"
-                    />
-                    {t('This week')}
-                </span>
-                <span className="flex items-center gap-1.5">
-                    <span
-                        aria-hidden="true"
-                        className="h-2 w-4 rounded bg-[var(--chart-series-3,#d4a017)]"
-                    />
-                    {t('Previous week')}
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                        <span
+                            aria-hidden="true"
+                            className="h-2 w-4 rounded bg-[var(--chart-series-1,#1a1990)]"
+                        />
+                        {t('This week')}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                        <span
+                            aria-hidden="true"
+                            className="h-2 w-4 rounded bg-[var(--chart-series-3,#d4a017)]"
+                        />
+                        {t('Previous week')}
+                    </span>
+                </div>
+                <div className="inline-flex rounded-md border bg-muted/40 p-0.5 text-[11px] print:hidden">
+                    <button
+                        type="button"
+                        onClick={() => setView('highest')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${view === 'highest' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Highest')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setView('top10')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${view === 'top10' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Top 10')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setView('lowest')}
+                        className={`rounded px-2 py-0.5 font-medium transition-colors ${view === 'lowest' ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
+                    >
+                        {t('Lowest')}
+                    </button>
+                </div>
             </div>
-            <ul className="grid grid-cols-1 gap-x-8 gap-y-2.5 lg:grid-cols-2 print:grid-cols-2 print:gap-y-1.5">
-                {counted.map((row, index) => (
-                    <li key={row.terminal_id} className="text-xs">
-                        <div className="mb-1 flex justify-between gap-3">
-                            <span className="truncate font-medium">
-                                {row.terminal}
-                            </span>
-                            <span className="text-muted-foreground tabular-nums">
-                                {formatPeso(row.current)} {t('· prev')}{' '}
-                                {formatPeso(row.previous)}
-                            </span>
-                        </div>
-                        <div className="space-y-0.5" aria-hidden="true">
-                            <div
-                                className="chart-bar-x h-2 rounded-full bg-[var(--chart-series-1,#1a1990)]"
-                                style={{
-                                    width: `${(amount(row.current) / largest) * 100}%`,
-                                    animationDelay: `${Math.min(index, 12) * 30}ms`,
-                                }}
-                            />
-                            <div
-                                className="chart-bar-x h-1.5 rounded-full bg-[var(--chart-series-3,#d4a017)]"
-                                style={{
-                                    width: `${(amount(row.previous) / largest) * 100}%`,
-                                    animationDelay: `${Math.min(index, 12) * 30 + 60}ms`,
-                                }}
-                            />
-                        </div>
-                    </li>
-                ))}
+            <ul
+                className="grid grid-cols-1 gap-x-8 gap-y-2 lg:grid-cols-2 print:grid-cols-2 print:gap-y-1.5"
+                onMouseLeave={() => setHoveredId(null)}
+            >
+                {visible.map((row, index) => {
+                    const isActive = activeRow?.terminal_id === row.terminal_id;
+                    const dimmed =
+                        hoveredId !== null && hoveredId !== row.terminal_id;
+                    return (
+                        <li
+                            key={row.terminal_id}
+                            className={`relative cursor-pointer rounded-md p-1.5 text-xs transition-all ${
+                                isActive
+                                    ? 'bg-muted/60 ring-1 ring-primary/25'
+                                    : dimmed
+                                      ? 'opacity-50'
+                                      : 'hover:bg-muted/40'
+                            }`}
+                            onMouseEnter={() => setHoveredId(row.terminal_id)}
+                            onClick={() =>
+                                setHoveredId((prev) =>
+                                    prev === row.terminal_id
+                                        ? null
+                                        : row.terminal_id,
+                                )
+                            }
+                        >
+                            <div className="mb-1 flex justify-between gap-3">
+                                <span className="truncate font-medium">
+                                    {row.terminal}
+                                </span>
+                                <span className="shrink-0 text-muted-foreground tabular-nums">
+                                    {formatPeso(row.current)} {t('· prev')}{' '}
+                                    {formatPeso(row.previous)}
+                                </span>
+                            </div>
+                            <div className="space-y-0.5" aria-hidden="true">
+                                <div
+                                    className="chart-bar-x h-2 rounded-full bg-[var(--chart-series-1,#1a1990)]"
+                                    style={{
+                                        width: `${(amount(row.current) / largest) * 100}%`,
+                                        animationDelay: `${Math.min(index, 12) * 30}ms`,
+                                    }}
+                                />
+                                <div
+                                    className="chart-bar-x h-1.5 rounded-full bg-[var(--chart-series-3,#d4a017)]"
+                                    style={{
+                                        width: `${(amount(row.previous) / largest) * 100}%`,
+                                        animationDelay: `${Math.min(index, 12) * 30 + 60}ms`,
+                                    }}
+                                />
+                            </div>
+                            {isActive && (
+                                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded border bg-card px-2 py-1 text-[11px] shadow-xs">
+                                    <span className="text-muted-foreground">
+                                        {row.supervisor ?? t('Unassigned')}
+                                    </span>
+                                    <span className="font-medium tabular-nums">
+                                        {row.percent_change !== null
+                                            ? `${row.percent_change > 0 ? '+' : ''}${row.percent_change}%`
+                                            : '—'}
+                                    </span>
+                                </div>
+                            )}
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );

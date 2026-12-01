@@ -1,6 +1,5 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
-import { OneTimePassword } from '@/components/one-time-password';
 import { Eye, Pencil } from 'lucide-react';
 import { ArchiveControl } from '@/components/archive-control';
 import Heading from '@/components/heading';
@@ -26,9 +25,7 @@ type TerminalItem = {
 export default function SupervisorShow({
     supervisor,
     terminals,
-    temporaryPassword,
 }: {
-    temporaryPassword: string | null;
     supervisor: {
         id: number;
         name: string;
@@ -61,10 +58,6 @@ export default function SupervisorShow({
                     }}
                 />
 
-                {temporaryPassword && (
-                    <OneTimePassword password={temporaryPassword} />
-                )}
-
                 <section className="rounded-xl border border-t-[3px] border-t-primary bg-card p-5 sm:p-6">
                     <dl className="grid gap-4 sm:grid-cols-2">
                         <div>
@@ -80,24 +73,8 @@ export default function SupervisorShow({
                                 {t('Sign-in account')}
                             </dt>
                             <dd className="font-medium">
-                                {supervisor.account ? (
-                                    <Link
-                                        className="underline underline-offset-4"
-                                        href={`/admin/users/${supervisor.account.id}/edit`}
-                                    >
-                                        {supervisor.account.email}
-                                    </Link>
-                                ) : (
-                                    <>
-                                        {t('No account yet.')}{' '}
-                                        <Link
-                                            className="underline underline-offset-4"
-                                            href={`/admin/supervisors/${supervisor.id}/edit`}
-                                        >
-                                            {t('Create one')}
-                                        </Link>
-                                    </>
-                                )}
+                                {supervisor.account?.email ??
+                                    t('No account yet.')}
                             </dd>
                         </div>
                     </dl>

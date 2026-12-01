@@ -10,10 +10,11 @@ Run these from `apps/server/` before calling a change ready (or run `composer ci
 
 | Check | Command | Threshold / Pass Criteria |
 | --- | --- | --- |
-| Full CI gate | `composer ci:check` | Exit code `0` across all frontend and backend checks |
+| Full CI gate | `composer ci:check` | Clean production build followed by frontend and backend checks, with exit code `0` |
 | Frontend lint & format | `npm run check` (or `npm run check:fix`) | `0` errors and `0` warnings across all JS/TS/TSX files |
 | TypeScript types | `npm run types:check` (`tsc --noEmit`) | `0` type errors |
 | Translation coverage | `npm run test:i18n` | `4/4` tests pass; `0` missing `t(...)` keys and `resources/js/locales/fil.json` identical to `lang/fil.json` |
+| Reporting period calendar | `npm run test:report-calendar` | Month-boundary, short-week, and read-only month preview checks pass |
 | Production bundle | `npm run build` (`vp build`) | Exits `0` with generated Wayfinder types |
 | PHP formatting | `composer lint:check` (`pint --parallel --test`) | `0` style violations |
 | Static analysis | `composer types:check` (`phpstan analyse`) | `0` Larastan errors |

@@ -71,7 +71,7 @@ export function AppSidebar() {
             : []),
     ];
 
-    const administration: NavItem[] = [
+    const sitesAndPeople: NavItem[] = [
         { title: t('Terminals'), href: '/admin/terminals', icon: MapPin },
         {
             title: t('Supervisors'),
@@ -79,23 +79,38 @@ export function AppSidebar() {
             icon: UsersRound,
         },
         {
-            title: t('Issue tags'),
-            href: '/admin/issue-tags',
-            icon: CircleAlert,
+            title: t('Supervisor accounts'),
+            href: '/admin/users',
+            icon: UserCog,
         },
-        { title: t('Vehicle types'), href: '/admin/vehicle-types', icon: Bus },
+    ];
+
+    const reportSetup: NavItem[] = [
         {
             title: t('Reporting weeks'),
             href: '/admin/reporting-weeks',
             icon: CalendarRange,
+        },
+        { title: t('Vehicle types'), href: '/admin/vehicle-types', icon: Bus },
+        {
+            title: t('Issue tags'),
+            href: '/admin/issue-tags',
+            icon: CircleAlert,
         },
         {
             title: t('Report signatories'),
             href: '/admin/report-settings',
             icon: FileSignature,
         },
+    ];
+
+    const system: NavItem[] = [
         { title: t('User accounts'), href: '/admin/users', icon: UserCog },
         { title: t('Audit log'), href: '/admin/audit-log', icon: ScrollText },
+    ];
+
+    const accounting: NavItem[] = [
+        { title: t('Accounting staff'), href: '/admin/users', icon: UserCog },
     ];
 
     return (
@@ -104,7 +119,14 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link
+                                href={
+                                    auth.can.accessOperations
+                                        ? dashboard()
+                                        : '/workspace'
+                                }
+                                prefetch
+                            >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -112,14 +134,36 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
             <SidebarContent className="gap-1">
-                <NavMain items={dailyWork} label={t('Reporting')} />
-                <NavMain items={insights} label={t('Insights')} />
-                {auth.can.administer && (
-                    <NavCollapsible
-                        title={t('Administration')}
-                        icon={Settings2}
-                        items={administration}
+                {auth.can.accessOperations && (
+                    <>
+                        <NavMain items={dailyWork} label={t('Reporting')} />
+                        <NavMain items={insights} label={t('Insights')} />
+                    </>
+                )}
+                {auth.can.manageSystemAccess && (
+                    <NavMain
+                        items={system}
+                        label={t('System administration')}
                     />
+                )}
+                {auth.can.manageAccounts &&
+                    !auth.can.manageSystemAccess &&
+                    !auth.can.administer && (
+                        <NavMain items={accounting} label={t('Accounting')} />
+                    )}
+                {auth.can.administer && (
+                    <>
+                        <NavCollapsible
+                            title={t('Sites & People')}
+                            icon={UsersRound}
+                            items={sitesAndPeople}
+                        />
+                        <NavCollapsible
+                            title={t('Report Setup')}
+                            icon={Settings2}
+                            items={reportSetup}
+                        />
+                    </>
                 )}
             </SidebarContent>
             <SidebarFooter>

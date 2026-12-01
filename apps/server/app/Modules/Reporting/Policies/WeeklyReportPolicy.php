@@ -7,6 +7,7 @@ use App\Modules\Accounts\Enums\Role;
 use App\Modules\Reporting\Enums\ReportStatus;
 use App\Modules\Reporting\Models\WeeklyReport;
 use App\Modules\Terminals\Models\Terminal;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Supervisors work only on terminals currently assigned to them, and can read
@@ -16,7 +17,7 @@ class WeeklyReportPolicy
 {
     public function view(User $user, WeeklyReport $report): bool
     {
-        if ($user->hasRoleOf(Role::Admin, Role::Ceo, Role::GeneralManager, Role::Coo)) {
+        if (Gate::forUser($user)->allows('view-all-terminals')) {
             return true;
         }
 
@@ -28,7 +29,7 @@ class WeeklyReportPolicy
 
     public function update(User $user, WeeklyReport $report): bool
     {
-        if ($user->hasRoleOf(Role::Admin)) {
+        if (Gate::forUser($user)->allows('administer')) {
             return $report->status !== ReportStatus::Approved;
         }
 
@@ -37,12 +38,12 @@ class WeeklyReportPolicy
 
     public function review(User $user, WeeklyReport $report): bool
     {
-        return $user->hasRoleOf(Role::Admin) && $report->status === ReportStatus::Submitted;
+        return Gate::forUser($user)->allows('administer') && $report->status === ReportStatus::Submitted;
     }
 
     public function reopen(User $user, WeeklyReport $report): bool
     {
-        return $user->hasRoleOf(Role::Admin) && $report->status === ReportStatus::Approved;
+        return Gate::forUser($user)->allows('administer') && $report->status === ReportStatus::Approved;
     }
 
     public function requestReopen(User $user, WeeklyReport $report): bool
@@ -54,7 +55,7 @@ class WeeklyReportPolicy
     public function start(User $user, Terminal $terminal): bool
     {
         return $terminal->archived_at === null
-            && ($user->hasRoleOf(Role::Admin) || $this->isAssignedSupervisor($user, $terminal));
+            && (Gate::forUser($user)->allows('administer') || $this->isAssignedSupervisor($user, $terminal));
     }
 
     private function isAssignedSupervisor(User $user, Terminal $terminal): bool

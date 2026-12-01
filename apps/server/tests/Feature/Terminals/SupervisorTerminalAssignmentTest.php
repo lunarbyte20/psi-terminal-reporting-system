@@ -63,49 +63,63 @@ class SupervisorTerminalAssignmentTest extends TestCase
         $this->assertNull($released->fresh()->supervisor_id);
     }
 
-    public function test_adding_a_supervisor_can_create_their_linked_sign_in_account(): void
+    public function test_operations_creates_the_supervisor_and_system_administration_links_the_account(): void
     {
-        $admin = $this->userWithRole(Role::Admin);
+        $operations = $this->userWithRole(Role::Admin);
+        $system = $this->userWithRole(Role::SuperAdmin);
         $terminal = $this->terminalFor(null, 'SM Lipa');
 
-        $response = $this->actingAs($admin)->post(route('admin.supervisors.store'), [
+        $response = $this->actingAs($operations)->post(route('admin.supervisors.store'), [
             'name' => 'Mark Christian Estares',
             'terminals_submitted' => '1',
             'terminal_ids' => [$terminal->id],
-            'create_account' => '1',
-            'account_email' => ' Mark.Estares@Example.test ',
         ]);
-
         $supervisor = Supervisor::query()->where('name', 'Mark Christian Estares')->firstOrFail();
         $response->assertRedirect(route('admin.supervisors.show', $supervisor));
+        $this->assertNull($supervisor->user_id);
+
+        $this->actingAs($system)->post(route('admin.users.store'), [
+            'name' => $supervisor->name,
+            'email' => $system->email,
+            'role' => Role::Supervisor->value,
+            'supervisor_id' => $supervisor->id,
+        ])->assertSessionHasErrors('email');
+        $this->assertNull($supervisor->fresh()->user_id);
+
+        $this->post(route('admin.users.store'), [
+            'name' => $supervisor->name,
+            'email' => ' Mark.Estares@Example.test ',
+            'role' => Role::Supervisor->value,
+            'supervisor_id' => $supervisor->id,
+        ])->assertRedirect();
+        $supervisor->refresh();
         $user = $supervisor->user()->firstOrFail();
         $this->assertSame('mark.estares@example.test', $user->email);
         $this->assertTrue($user->hasRoleOf(Role::Supervisor));
         $this->assertTrue($user->must_change_password);
         $this->assertSame($supervisor->id, $terminal->fresh()->supervisor_id);
 
-        // The one-time password is shown once on the supervisor's page.
-        $this->actingAs($admin)->get(route('admin.supervisors.show', $supervisor))
+        $this->get(route('admin.users.edit', $user))
             ->assertInertia(fn (Assert $page) => $page->whereType('temporaryPassword', 'string'));
-        $this->actingAs($admin)->get(route('admin.supervisors.edit', $supervisor))
-            ->assertInertia(fn (Assert $page) => $page->where('account.email', 'mark.estares@example.test'));
+        $this->actingAs($operations)->get(route('admin.supervisors.show', $supervisor))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('supervisor.account.email', 'mark.estares@example.test')
+                ->missing('temporaryPassword'));
     }
 
-    public function test_a_taken_email_saves_nothing(): void
+    public function test_operations_admin_cannot_provision_a_supervisor_login_from_the_profile_form(): void
     {
         $admin = $this->userWithRole(Role::Admin);
-        $terminal = $this->terminalFor(null, 'SM Lipa');
-
         $this->actingAs($admin)->post(route('admin.supervisors.store'), [
-            'name' => 'New Person',
-            'terminals_submitted' => '1',
-            'terminal_ids' => [$terminal->id],
+            'name' => 'New Supervisor',
             'create_account' => '1',
-            'account_email' => $admin->email,
-        ])->assertSessionHasErrors('account_email');
+            'account_email' => 'supervisor@example.test',
+        ])->assertForbidden();
 
-        $this->assertDatabaseMissing('supervisors', ['name' => 'New Person']);
-        $this->assertNull($terminal->fresh()->supervisor_id);
+        $this->assertDatabaseMissing('users', ['email' => 'supervisor@example.test']);
+        $this->assertDatabaseMissing('supervisors', ['name' => 'New Supervisor']);
+        $this->post(route('admin.supervisors.store'), ['name' => 'New Supervisor'])->assertRedirect();
+        $this->assertDatabaseHas('supervisors', ['name' => 'New Supervisor', 'user_id' => null]);
     }
 
     public function test_archived_terminals_cannot_be_assigned(): void

@@ -1,3 +1,5 @@
+import type { ReportingWeek, ReportStatus } from '@/types';
+
 export type Direction = 'up' | 'down' | 'same' | 'none';
 
 export type Comparison = {
@@ -25,6 +27,11 @@ export type SupervisorResult = Comparison & {
     rank: number;
 };
 
+export type ReportCoverage = {
+    weeks: ReportingWeek[];
+    statuses: Partial<Record<number, Partial<Record<number, ReportStatus>>>>;
+};
+
 export type ExecutiveDashboard = {
     totals: { sales: Comparison; ridership: number; trips: number };
     progress: {
@@ -46,6 +53,7 @@ export type ExecutiveDashboard = {
         trips: number;
     }[];
     terminals: TerminalResult[];
+    report_coverage?: ReportCoverage;
     trend: {
         week_id: number;
         label: string;

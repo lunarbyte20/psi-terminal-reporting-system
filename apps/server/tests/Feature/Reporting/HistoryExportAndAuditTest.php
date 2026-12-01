@@ -66,17 +66,18 @@ class HistoryExportAndAuditTest extends TestCase
         $this->assertStringContainsString("'=HYPERLINK", $csv);
     }
 
-    public function test_audit_log_is_for_the_admin_only(): void
+    public function test_only_super_admin_can_read_the_system_audit_log(): void
     {
         $admin = $this->userWithRole(Role::Admin);
         $this->actingAs($admin)->post(route('admin.supervisors.store'), ['name' => 'Art Lomiabo']);
 
-        $this->actingAs($admin)->get(route('admin.audit-log'))
+        $this->actingAs($this->userWithRole(Role::SuperAdmin))->get(route('admin.audit-log'))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/audit-log/index')
                 ->where('entries.data.0.action', 'supervisor.created')
                 ->where('entries.data.0.after.name', 'Art Lomiabo'));
 
+        $this->actingAs($admin)->get(route('admin.audit-log'))->assertForbidden();
         $this->actingAs($this->userWithRole(Role::Ceo))->get(route('admin.audit-log'))->assertForbidden();
     }
 }

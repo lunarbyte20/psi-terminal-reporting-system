@@ -8,7 +8,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Notification as NotificationFacade;
 
 /**
- * Sends an in-app notification to every active Admin account when a
+ * Sends an in-app notification to every active Operations Admin when a
  * supervisor performs a transaction (such as saving or submitting a report,
  * or recording/updating an operational issue).
  */

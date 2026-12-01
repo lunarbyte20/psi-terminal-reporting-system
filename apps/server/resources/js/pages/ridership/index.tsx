@@ -1,15 +1,8 @@
 import { t, useLocale } from '@/lib/i18n';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageHeader, Panel } from '@/components/page-header';
-import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
+import { ReportPeriodPicker } from '@/components/report-period-picker';
 import { formatCount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Option } from '@/types';
@@ -142,10 +135,6 @@ export default function MonthlyRidership({
     const [tab, setTab] = useState<
         'weeks' | 'vehicle_types' | 'terminals' | 'supervisors'
     >('weeks');
-    const options = months.some((month) => month.value === summary.month)
-        ? months
-        : [{ value: summary.month, label: summary.label }, ...months];
-
     const totalRidership = summary.weeks.reduce(
         (sum, row) => sum + row.ridership,
         0,
@@ -165,42 +154,13 @@ export default function MonthlyRidership({
                         'Passengers from approved reports, consolidated for the month.',
                     )}
                     actions={
-                        <span className="rounded-full bg-[#eeeeff] px-3 py-2 text-[10px] font-bold tracking-wider text-primary uppercase dark:bg-primary/20">
-                            {t(summary.label)}
-                        </span>
+                        <ReportPeriodPicker
+                            action="/ridership"
+                            selection={{ kind: 'month', month: summary.month }}
+                            months={months}
+                        />
                     }
                 />
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div className="w-full space-y-1.5 sm:max-w-xs">
-                        <Label htmlFor="ridership-month" className="text-xs">
-                            {t('Month')}
-                        </Label>
-                        <Select
-                            value={summary.month}
-                            onValueChange={(value) =>
-                                router.get('/ridership', { month: value })
-                            }
-                        >
-                            <SelectTrigger
-                                id="ridership-month"
-                                className="w-full bg-card"
-                            >
-                                <SelectValue placeholder={t(summary.label)} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {options.map((month) => (
-                                    <SelectItem
-                                        key={month.value}
-                                        value={month.value}
-                                    >
-                                        {t(month.label)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                </div>
-
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-3.5">
                     <article className="rounded-xl border border-t-[3px] border-t-primary bg-card p-3 sm:p-5">
                         <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase sm:text-[11px]">

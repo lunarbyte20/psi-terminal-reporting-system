@@ -23,10 +23,12 @@ class UserAccountController extends Controller
     {
         $filters = $request->filters();
         $search = addcslashes($filters['q'], '%_\\');
+        $allowedRoleValues = array_map(fn (Role $role) => $role->value, Role::manageableBy($request->user()));
 
         $users = User::query()
             ->select(['id', 'name', 'email', 'deactivated_at', 'must_change_password'])
             ->with(['roles:id,name', 'supervisor:id,user_id,name'])
+            ->role($allowedRoleValues)
             ->when($filters['q'] !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
             ->when($filters['role'] !== 'all', fn ($query) => $query->role($filters['role']))
@@ -47,19 +49,21 @@ class UserAccountController extends Controller
 
         return Inertia::render('admin/users/index', [
             'filters' => $filters,
-            'roles' => Role::options(),
+            'roles' => Role::optionsFor($request->user()),
             'users' => $users,
         ]);
     }
 
     public function create(): Response
     {
-        Gate::authorize('administer');
+        Gate::authorize('manage-accounts');
+        $actor = request()->user();
+        $canManageSupervisors = in_array(Role::Supervisor, Role::manageableBy($actor), true);
 
         return Inertia::render('admin/users/form', [
             'account' => null,
-            'roles' => Role::options(),
-            'supervisors' => $this->supervisorOptions(null),
+            'roles' => Role::optionsFor($actor),
+            'supervisors' => $canManageSupervisors ? $this->supervisorOptions(null) : [],
             'temporaryPassword' => null,
         ]);
     }
@@ -79,21 +83,26 @@ class UserAccountController extends Controller
 
     public function edit(User $user): Response
     {
-        Gate::authorize('administer');
+        Gate::authorize('manage-accounts');
+        $actor = request()->user();
+        $allowed = Role::manageableBy($actor);
+        $targetRole = $user->primaryRole();
+        abort_unless($targetRole !== null && in_array($targetRole, $allowed, true), 403);
+        $canManageSupervisors = in_array(Role::Supervisor, $allowed, true);
 
         return Inertia::render('admin/users/form', [
             'account' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
-                'role' => $user->primaryRole()?->value,
+                'role' => $targetRole->value,
                 'supervisor_id' => $user->supervisor()->value('id'),
                 'active' => $user->isActive(),
                 'awaiting_first_sign_in' => $user->must_change_password,
-                'is_self' => $user->is(request()->user()),
+                'is_self' => $user->is($actor),
             ],
-            'roles' => Role::options(),
-            'supervisors' => $this->supervisorOptions($user),
+            'roles' => Role::optionsFor($actor),
+            'supervisors' => $canManageSupervisors ? $this->supervisorOptions($user) : [],
             'temporaryPassword' => (int) session('temporaryPasswordFor') === $user->id ? session('temporaryPassword') : null,
         ]);
     }
@@ -120,7 +129,7 @@ class UserAccountController extends Controller
 
     public function resetPassword(User $user, IssueTemporaryPassword $action): RedirectResponse
     {
-        Gate::authorize('administer');
+        Gate::authorize('manage-accounts');
         $password = $action->execute(request()->user(), $user);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset. Share the new one-time password shown on this page.')]);
 
