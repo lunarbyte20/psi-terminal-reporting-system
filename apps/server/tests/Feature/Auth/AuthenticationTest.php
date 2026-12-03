@@ -19,6 +19,11 @@ class AuthenticationTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_self_service_forgot_password_route_is_disabled()
+    {
+        $this->get('/forgot-password')->assertNotFound();
+    }
+
     public function test_users_can_authenticate_using_the_login_screen()
     {
         $user = User::factory()->create();

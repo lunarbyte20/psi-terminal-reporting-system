@@ -8,6 +8,7 @@
 | Web app | Inertia.js, React 19, TypeScript (strict), Tailwind CSS 4, shadcn/ui, TanStack Table |
 | Access and audit | Fortify (invite only, 2FA and passkeys available), spatie/laravel-permission, spatie/laravel-activitylog |
 | Quality | Pest with architecture tests, Larastan level 7, Pint, Vite+ lint and format, TypeScript, GitHub Actions |
+| Agent tooling | Laravel Boost (dev only): MCP server and generated guidelines and skills. Its files in `apps/server` (`boost.json`, `.mcp.json`, `.claude/`, `.agents/`, `.codex/`, and Boost's block appended to `AGENTS.md`) are gitignored, so each developer runs `php artisan boost:install` locally; Laravel Cloud guidance is turned off because we host on Hostinger |
 | Hosting | Hostinger (separate website from other apps), cron for the scheduler |
 
 ## Repository shape

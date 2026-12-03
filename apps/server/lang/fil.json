@@ -1693,5 +1693,11 @@
     "Enter temporary password": "Ilagay ang pansamantalang password",
     "Re-enter temporary password": "Ilagay muli ang pansamantalang password",
     "Auto-generate a strong password or enter one manually. They will replace it at first sign-in.": "Awtomatikong gumawa ng matibay na password o maglagay nang manu-mano. Papalitan nila ito sa unang pag-sign in.",
-    "Temporary password method": "Paraan ng pansamantalang password"
+    "Temporary password method": "Paraan ng pansamantalang password",
+    "Supervisor terminal queue": "Mga terminal ng superbisor",
+    ":0 of :1 approved": ":0 sa :1 aprubado",
+    "Next: :0": "Susunod: :0",
+    "Save, approve & next (:0)": "I-save, aprubahan at susunod (:0)",
+    "Encode next: :0": "I-encode ang susunod: :0",
+    "Forgot your password? Contact your Admin to reset it.": "Nakalimutan ang iyong password? Makipag-ugnayan sa iyong Admin upang i-reset ito."
 }

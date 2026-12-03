@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Issues\Actions\GetTerminalIssues;
 use App\Modules\Issues\Enums\IssueStatus;
 use App\Modules\Reporting\Actions\GetSubmissionBoard;
+use App\Modules\Reporting\Actions\GetSupervisorEncodingQueue;
 use App\Modules\Reporting\Actions\GetWeeklyReportDetails;
 use App\Modules\Reporting\Actions\SaveWeeklyReport;
 use App\Modules\Reporting\Actions\StartWeeklyReport;
@@ -63,7 +64,7 @@ class WeeklyReportController extends Controller
         return to_route(Gate::allows('update', $report) ? 'reports.edit' : 'reports.show', $report);
     }
 
-    public function show(WeeklyReport $report, GetWeeklyReportDetails $details, GetTerminalIssues $issues): Response
+    public function show(WeeklyReport $report, GetWeeklyReportDetails $details, GetTerminalIssues $issues, GetSupervisorEncodingQueue $queue): Response
     {
         Gate::authorize('view', $report);
 
@@ -77,10 +78,11 @@ class WeeklyReportController extends Controller
                 'requestReopen' => Gate::allows('requestReopen', $report),
             ],
             'categories' => SalesCategory::options(),
+            'supervisorQueue' => $queue->execute(request()->user(), $report),
         ]);
     }
 
-    public function edit(WeeklyReport $report, GetWeeklyReportDetails $details, GetTerminalIssues $issues): Response|RedirectResponse
+    public function edit(WeeklyReport $report, GetWeeklyReportDetails $details, GetTerminalIssues $issues, GetSupervisorEncodingQueue $queue): Response|RedirectResponse
     {
         Gate::authorize('view', $report);
         if (! Gate::allows('update', $report)) {
@@ -95,13 +97,31 @@ class WeeklyReportController extends Controller
                 'canManage' => Gate::allows('raise-issue', [$report->terminal]),
             ],
             'categories' => SalesCategory::options(),
+            'supervisorQueue' => $queue->execute(request()->user(), $report),
         ]);
     }
 
-    public function update(SaveWeeklyReportRequest $request, WeeklyReport $report, SaveWeeklyReport $action): RedirectResponse
+    public function update(SaveWeeklyReportRequest $request, WeeklyReport $report, SaveWeeklyReport $action, StartWeeklyReport $start): RedirectResponse
     {
         $intent = $request->intent();
         $report = $action->execute($request->user(), $report, $request->toInput(), $intent);
+
+        $nextTerminalId = $request->nextTerminalId();
+        if ($intent === SaveIntent::Approve && $nextTerminalId !== null && Gate::allows('administer')) {
+            $nextTerminal = Terminal::query()->active()->find($nextTerminalId);
+            if ($nextTerminal !== null && $nextTerminal->id !== $report->terminal_id) {
+                $nextReport = $start->execute($request->user(), $nextTerminal, $report->reportingWeek);
+                Inertia::flash('toast', [
+                    'type' => 'success',
+                    'message' => __('Approved :current. Now encoding :next.', [
+                        'current' => $report->terminal->name,
+                        'next' => $nextTerminal->name,
+                    ]),
+                ]);
+
+                return to_route(Gate::allows('update', $nextReport) ? 'reports.edit' : 'reports.show', $nextReport);
+            }
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => match ($intent) {
             SaveIntent::Save => 'Draft saved. Finish it when the figures are complete.',

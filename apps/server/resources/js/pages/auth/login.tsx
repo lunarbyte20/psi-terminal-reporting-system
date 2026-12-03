@@ -3,18 +3,16 @@ import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
-import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/login';
-import { request } from '@/routes/password';
 
-type Props = { status?: string; canResetPassword: boolean };
+type Props = { status?: string };
 
-export default function Login({ status, canResetPassword }: Props) {
+export default function Login({ status }: Props) {
     useLocale();
     const [remember, setRemember] = useState(true);
 
@@ -41,16 +39,7 @@ export default function Login({ status, canResetPassword }: Props) {
                             <InputError message={errors.email} />
                         </div>
                         <div className="grid gap-2">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="password">
-                                    {t('Password')}
-                                </Label>
-                                {canResetPassword && (
-                                    <TextLink href={request()}>
-                                        {t('Forgot password?')}
-                                    </TextLink>
-                                )}
-                            </div>
+                            <Label htmlFor="password">{t('Password')}</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
@@ -87,6 +76,11 @@ export default function Login({ status, canResetPassword }: Props) {
                         <Button type="submit" disabled={processing}>
                             {processing && <Spinner />} {t('Sign in')}
                         </Button>
+                        <p className="text-center text-xs text-muted-foreground">
+                            {t(
+                                'Forgot your password? Contact your Admin to reset it.',
+                            )}
+                        </p>
                     </>
                 )}
             </Form>

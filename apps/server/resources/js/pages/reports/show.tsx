@@ -1,6 +1,7 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { ArrowRight, Pencil } from 'lucide-react';
+import { useState } from 'react';
 import Heading from '@/components/heading';
 import { ReportStatusBadge } from '@/components/report-status-badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,11 @@ import type {
     WeeklyReportDetails,
 } from '@/types';
 import { ReviewPanel } from './review-panel';
+import {
+    openQueueTerminal,
+    SupervisorQueueBar,
+    type SupervisorEncodingQueue,
+} from './supervisor-queue-bar';
 import { WeekComparison } from './week-comparison';
 
 export default function ReportShow({
@@ -24,6 +30,7 @@ export default function ReportShow({
     issues,
     can,
     categories,
+    supervisorQueue = null,
 }: {
     report: WeeklyReportDetails;
     issues: OperationalIssue[];
@@ -34,8 +41,14 @@ export default function ReportShow({
         requestReopen: boolean;
     };
     categories: SalesCategory[];
+    supervisorQueue?: SupervisorEncodingQueue | null;
 }) {
     useLocale();
+    const [openingNext, setOpeningNext] = useState(false);
+    const nextTerminal = supervisorQueue?.next_unencoded ?? null;
+    const backHref = supervisorQueue
+        ? `/reports?week=${report.week.id}&supervisor=${supervisorQueue.supervisor.id}`
+        : `/reports?week=${report.week.id}`;
     const returnNote =
         report.status === 'returned'
             ? report.history.find((entry) => entry.comment)
@@ -57,10 +70,12 @@ export default function ReportShow({
                     })}
                     badge={<ReportStatusBadge status={report.status} />}
                     back={{
-                        href: `/reports?week=${report.week.id}`,
+                        href: backHref,
                         label: t('Back to weekly reports'),
                     }}
                 />
+
+                <SupervisorQueueBar queue={supervisorQueue} />
 
                 {returnNote && (
                     <div
@@ -76,8 +91,30 @@ export default function ReportShow({
                     </div>
                 )}
 
-                {(can.update || can.reopen || can.requestReopen) && (
+                {(can.update ||
+                    can.reopen ||
+                    can.requestReopen ||
+                    nextTerminal) && (
                     <div className="flex flex-wrap justify-end gap-2">
+                        {nextTerminal && supervisorQueue && (
+                            <Button
+                                type="button"
+                                disabled={openingNext}
+                                onClick={() => {
+                                    setOpeningNext(true);
+                                    openQueueTerminal(
+                                        supervisorQueue.week_id,
+                                        nextTerminal,
+                                        () => setOpeningNext(false),
+                                    );
+                                }}
+                            >
+                                {t('Encode next: :0', {
+                                    '0': nextTerminal.terminal_name,
+                                })}
+                                <ArrowRight aria-hidden="true" />
+                            </Button>
+                        )}
                         {can.update && (
                             <Button variant="edit" asChild>
                                 <Link href={`/reports/${report.id}/edit`}>

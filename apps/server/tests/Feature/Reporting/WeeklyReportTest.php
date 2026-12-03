@@ -98,6 +98,21 @@ class WeeklyReportTest extends TestCase
             ->assertSessionHasErrors(['sales.dispatch' => 'Enter an amount in pesos, like 1250 or 1250.50.']);
     }
 
+    public function test_ridership_rows_under_an_empty_key_are_still_validated(): void
+    {
+        // A crafted JSON body can key a row by an empty string; its figures must still pass every `ridership.*` rule.
+        $report = $this->startReport();
+        $payload = $this->figures(['dispatch' => '100']);
+        $payload['ridership'] = ['' => ['vehicle_type_id' => $this->trike->id, 'passengers_per_trip' => 99999, 'trips' => -5]];
+
+        $this->actingAs($this->supervisorUser)->putJson(route('reports.update', $report), $payload)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['ridership..passengers_per_trip', 'ridership..trips']);
+
+        $this->assertDatabaseCount('ridership_lines', 0);
+        $this->assertSame(0, (int) $report->refresh()->total_ridership);
+    }
+
     public function test_full_review_cycle_with_return_and_resubmission(): void
     {
         $admin = $this->userWithRole(Role::Admin);
@@ -282,6 +297,60 @@ class WeeklyReportTest extends TestCase
             'supervisor_id' => $this->supervisor->id, 'terminal_id' => $this->terminal->id, 'reporting_week_id' => $this->week->id,
         ])->assertRedirect();
         $this->assertDatabaseCount('weekly_reports', 1);
+    }
+
+    public function test_operations_admin_can_save_approve_and_jump_to_next_terminal_under_same_supervisor(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+        $secondTerminal = $this->terminalFor($this->supervisor, 'SM Lipa');
+        $thirdTerminal = $this->terminalFor($this->supervisor, 'SM Calamba');
+        $firstReport = $this->startReport();
+
+        // Edit page includes the supervisor's terminal queue and points to the next unencoded terminal.
+        $this->actingAs($admin)->get(route('reports.edit', $firstReport))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('supervisorQueue.supervisor.id', $this->supervisor->id)
+                ->where('supervisorQueue.completed_count', 0)
+                ->where('supervisorQueue.total_count', 3)
+                ->where('supervisorQueue.next_unencoded.terminal_id', $secondTerminal->id));
+
+        // Supervisors do not receive the admin encoding queue.
+        $this->actingAs($this->supervisorUser)->get(route('reports.edit', $firstReport))
+            ->assertInertia(fn (Assert $page) => $page->where('supervisorQueue', null));
+
+        // Approve first report and jump directly to editing the second terminal.
+        $response = $this->actingAs($admin)->put(route('reports.update', $firstReport), [
+            ...$this->figures(['dispatch' => '500']),
+            'intent' => 'approve',
+            'next_terminal_id' => $secondTerminal->id,
+        ]);
+
+        $secondReport = WeeklyReport::query()
+            ->where('terminal_id', $secondTerminal->id)
+            ->where('reporting_week_id', $this->week->id)
+            ->firstOrFail();
+
+        $response->assertRedirect(route('reports.edit', $secondReport));
+        $this->assertSame(ReportStatus::Approved, $firstReport->fresh()?->status);
+        $this->assertSame(ReportStatus::Draft, $secondReport->status);
+
+        // Pre-create a draft for the third terminal to verify idempotent reuse (no duplicate report created).
+        $existingThird = WeeklyReport::query()->create([
+            'terminal_id' => $thirdTerminal->id,
+            'reporting_week_id' => $this->week->id,
+            'supervisor_id' => $this->supervisor->id,
+            'status' => ReportStatus::Draft,
+            'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->put(route('reports.update', $secondReport), [
+            ...$this->figures(['dispatch' => '600']),
+            'intent' => 'approve',
+            'next_terminal_id' => $thirdTerminal->id,
+        ])->assertRedirect(route('reports.edit', $existingThird));
+
+        $this->assertDatabaseCount('weekly_reports', 3);
+        $this->assertSame(ReportStatus::Approved, $secondReport->fresh()?->status);
     }
 
     public function test_returning_or_reopening_a_report_notifies_the_supervisor(): void

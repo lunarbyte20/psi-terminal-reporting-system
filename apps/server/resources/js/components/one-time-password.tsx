@@ -1,5 +1,5 @@
 import { t, useLocale } from '@/lib/i18n';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/hooks/use-clipboard';
 
@@ -8,6 +8,15 @@ export function OneTimePassword({ password }: { password: string }) {
     useLocale();
     const [, copy] = useClipboard();
     const [message, setMessage] = useState('');
+    const clearTimer = useRef<number | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (clearTimer.current !== null) {
+                window.clearTimeout(clearTimer.current);
+            }
+        };
+    }, []);
 
     return (
         <section className="space-y-2 rounded-lg border border-status-warning-border bg-status-warning-bg p-5 text-status-warning-fg">
@@ -34,13 +43,23 @@ export function OneTimePassword({ password }: { password: string }) {
                                   'Could not copy automatically. Select and copy the password above.',
                               ),
                     );
+                    if (clearTimer.current !== null) {
+                        window.clearTimeout(clearTimer.current);
+                    }
+                    if (copied) {
+                        clearTimer.current = window.setTimeout(() => {
+                            setMessage('');
+                        }, 3000);
+                    }
                 }}
             >
                 {t('Copy password')}
             </Button>
-            <p role="status" className="text-sm">
-                {t(message)}
-            </p>
+            {message && (
+                <p role="status" className="text-sm">
+                    {t(message)}
+                </p>
+            )}
         </section>
     );
 }

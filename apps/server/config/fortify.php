@@ -161,7 +161,7 @@ return [
     */
 
     'features' => [
-        Features::resetPasswords(),
+        // Self-service password reset links are disabled; Admins reset passwords in Account access.
         Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,

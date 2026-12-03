@@ -315,4 +315,41 @@
     .chart-callout {
         animation: none !important;
     }
+
+    [data-sonner-toast].psi-toast::after {
+        animation: none !important;
+        transform: scaleX(0);
+    }
+}
+
+@keyframes toast-countdown {
+    from {
+        transform: scaleX(1);
+    }
+    to {
+        transform: scaleX(0);
+    }
+}
+
+[data-sonner-toast].psi-toast {
+    overflow: hidden;
+}
+
+[data-sonner-toast].psi-toast::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: currentColor;
+    opacity: 0.35;
+    transform-origin: left center;
+    animation: toast-countdown var(--toast-duration, 4000ms) linear forwards;
+    pointer-events: none;
+}
+
+[data-sonner-toast].psi-toast:hover::after,
+[data-sonner-toast].psi-toast:focus-within::after {
+    animation-play-state: paused;
 }

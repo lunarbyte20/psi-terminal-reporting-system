@@ -41,6 +41,7 @@ class SaveWeeklyReportRequest extends FormRequest
             'ridership.*.trips' => ['required', 'integer', 'min:0', 'max:1000000'],
             'remarks' => ['nullable', 'string', 'max:2000'],
             'intent' => ['required', Rule::enum(SaveIntent::class)],
+            'next_terminal_id' => ['nullable', 'integer'],
         ];
     }
 
@@ -67,6 +68,13 @@ class SaveWeeklyReportRequest extends FormRequest
     public function intent(): SaveIntent
     {
         return SaveIntent::from($this->string('intent')->toString());
+    }
+
+    public function nextTerminalId(): ?int
+    {
+        $id = $this->integer('next_terminal_id');
+
+        return $id > 0 ? $id : null;
     }
 
     public function toInput(): WeeklyReportInput

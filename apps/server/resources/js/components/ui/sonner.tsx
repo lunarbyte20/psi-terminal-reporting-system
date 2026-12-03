@@ -11,9 +11,13 @@ function Toaster({ ...props }: ToasterProps) {
         <Sonner
             closeButton
             richColors
+            duration={4000}
             theme={appearance}
             className="toaster group"
             position="bottom-right"
+            toastOptions={{
+                className: 'psi-toast',
+            }}
             style={
                 {
                     '--normal-bg': 'var(--popover)',

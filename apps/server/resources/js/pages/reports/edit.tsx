@@ -28,6 +28,10 @@ import type {
 } from '@/types';
 import { RidershipSection, type RidershipEntry } from './ridership-section';
 import { SalesSection } from './sales-section';
+import {
+    SupervisorQueueBar,
+    type SupervisorEncodingQueue,
+} from './supervisor-queue-bar';
 import { WeekComparison } from './week-comparison';
 
 function initialSales(report: WeeklyReportDetails): Record<string, string> {
@@ -55,17 +59,25 @@ function initialRidership(report: WeeklyReportDetails): RidershipEntry[] {
     }));
 }
 
-export default function ReportEdit({
-    report,
-    categories,
-    issues,
-    issueOptions,
-}: {
+type ReportEditProps = {
     report: WeeklyReportDetails;
     categories: SalesCategory[];
     issues: OperationalIssue[];
     issueOptions: { statuses: Option[]; canManage: boolean };
-}) {
+    supervisorQueue?: SupervisorEncodingQueue | null;
+};
+
+export default function ReportEdit(props: ReportEditProps) {
+    return <ReportEditForm key={props.report.id} {...props} />;
+}
+
+function ReportEditForm({
+    report,
+    categories,
+    issues,
+    issueOptions,
+    supervisorQueue = null,
+}: ReportEditProps) {
     useLocale();
     const page = usePage();
     const errors = page.props.errors as Record<string, string | undefined>;
@@ -164,7 +176,10 @@ export default function ReportEdit({
             ? report.history.find((entry) => entry.comment)
             : undefined;
 
-    function send(intent: 'save' | 'submit' | 'approve') {
+    function send(
+        intent: 'save' | 'submit' | 'approve',
+        nextTerminalId?: number,
+    ) {
         router.put(
             `/reports/${report.id}`,
             {
@@ -176,6 +191,9 @@ export default function ReportEdit({
                 })),
                 remarks,
                 intent,
+                ...(nextTerminalId !== undefined
+                    ? { next_terminal_id: nextTerminalId }
+                    : {}),
             },
             {
                 preserveScroll: (page) =>
@@ -190,6 +208,14 @@ export default function ReportEdit({
             },
         );
     }
+
+    const nextTerminal =
+        finalIntent === 'approve'
+            ? (supervisorQueue?.next_unencoded ?? null)
+            : null;
+    const backHref = supervisorQueue
+        ? `/reports?week=${report.week.id}&supervisor=${supervisorQueue.supervisor.id}`
+        : `/reports?week=${report.week.id}`;
 
     return (
         <>
@@ -208,10 +234,12 @@ export default function ReportEdit({
                     )}
                     badge={<ReportStatusBadge status={report.status} />}
                     back={{
-                        href: `/reports?week=${report.week.id}`,
+                        href: backHref,
                         label: t('Back to reports'),
                     }}
                 />
+
+                <SupervisorQueueBar queue={supervisorQueue} />
 
                 {pendingRestore && (
                     <div
@@ -486,7 +514,7 @@ export default function ReportEdit({
                                   )}
                         </DialogDescription>
                     </DialogHeader>
-                    <DialogFooter>
+                    <DialogFooter className="flex-wrap gap-2">
                         <DialogClose asChild>
                             <Button
                                 type="button"
@@ -498,6 +526,7 @@ export default function ReportEdit({
                         </DialogClose>
                         <Button
                             type="button"
+                            variant={nextTerminal ? 'outline' : 'default'}
                             disabled={processing !== null}
                             onClick={() => send(finalIntent)}
                         >
@@ -505,6 +534,21 @@ export default function ReportEdit({
                                 ? t('Saving…')
                                 : finalLabel}
                         </Button>
+                        {nextTerminal && (
+                            <Button
+                                type="button"
+                                disabled={processing !== null}
+                                onClick={() =>
+                                    send(finalIntent, nextTerminal.terminal_id)
+                                }
+                            >
+                                {processing === finalIntent
+                                    ? t('Saving…')
+                                    : t('Save, approve & next (:0)', {
+                                          '0': nextTerminal.terminal_name,
+                                      })}
+                            </Button>
+                        )}
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
