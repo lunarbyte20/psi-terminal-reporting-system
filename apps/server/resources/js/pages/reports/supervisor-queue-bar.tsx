@@ -111,7 +111,7 @@ export function SupervisorQueueBar({
                                 aria-hidden="true"
                             />
                         )}
-                        {t(':0 of :1 approved', {
+                        {t(':0 of :1 done', {
                             '0': String(queue.completed_count),
                             '1': String(queue.total_count),
                         })}

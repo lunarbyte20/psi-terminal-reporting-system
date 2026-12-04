@@ -34,12 +34,16 @@ export function RefreshButton({ only }: { only?: string[] }) {
                 variant="view"
                 onClick={refresh}
                 disabled={state === 'loading'}
+                aria-label={t('Refresh')}
+                className="h-9 w-9 shrink-0 px-0 sm:w-auto sm:px-3"
             >
                 <RefreshCw
                     aria-hidden="true"
                     className={cn(state === 'loading' && 'animate-spin')}
                 />
-                {state === 'loading' ? t('Refreshing…') : t('Refresh')}
+                <span className="hidden sm:inline">
+                    {state === 'loading' ? t('Refreshing…') : t('Refresh')}
+                </span>
             </Button>
             <span role="status" className="sr-only">
                 {state === 'done' && t('List refreshed.')}

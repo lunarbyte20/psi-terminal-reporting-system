@@ -140,20 +140,24 @@ export default function Issues({
             : []),
         {
             id: 'issue',
-            header: t('Key issue'),
+            header: t('Issue & Action plan'),
             cell: ({ row }) => (
-                <div className="max-w-sm min-w-52 space-y-1 whitespace-normal">
+                <div className="max-w-md min-w-52 space-y-1 whitespace-normal">
                     <Link
                         href={`/issues/${row.original.id}`}
                         className="font-medium text-foreground hover:text-primary hover:underline"
                     >
                         {row.original.key_issue}
                     </Link>
+                    {row.original.action_plan && (
+                        <p className="line-clamp-2 text-xs text-muted-foreground">
+                            {row.original.action_plan}
+                        </p>
+                    )}
                     <IssueTags tags={row.original.tags} maxVisible={3} />
                     {row.original.raised_in && (
                         <p className="text-xs text-muted-foreground">
-                            {t('Raised week of')}
-                            {row.original.raised_in}
+                            {t('Raised week of')} {row.original.raised_in}
                         </p>
                     )}
                 </div>
@@ -161,57 +165,53 @@ export default function Issues({
         },
         {
             id: 'terminal',
-            header: t('Terminal'),
+            header: t('Terminal & Owner'),
             cell: ({ row }) => (
-                <div>
-                    <p>{row.original.terminal ?? t('General')}</p>
+                <div className="space-y-0.5 text-sm">
+                    <p className="font-medium">
+                        {row.original.terminal ?? t('General')}
+                    </p>
                     {row.original.supervisor && (
                         <p className="text-xs text-muted-foreground">
                             {row.original.supervisor}
+                        </p>
+                    )}
+                    {row.original.responsible_person && (
+                        <p className="text-xs text-muted-foreground">
+                            {row.original.responsible_person}
+                            {row.original.department &&
+                                row.original.department.toLowerCase() !==
+                                    row.original.responsible_person.toLowerCase() &&
+                                ` · ${row.original.department}`}
                         </p>
                     )}
                 </div>
             ),
         },
         {
-            id: 'action',
-            header: t('Action plan'),
+            id: 'priority_target',
+            header: t('Priority & Target'),
             cell: ({ row }) => (
-                <p className="max-w-xs text-sm whitespace-normal">
-                    {row.original.action_plan ?? '—'}
-                </p>
-            ),
-        },
-        {
-            id: 'responsible',
-            header: t('Responsible'),
-            cell: ({ row }) => (
-                <div>
-                    <p>{row.original.responsible_person ?? '—'}</p>
-                    {row.original.department &&
-                        row.original.department.toLowerCase() !==
-                            row.original.responsible_person?.toLowerCase() && (
-                            <p className="text-xs text-muted-foreground">
-                                {row.original.department}
-                            </p>
+                <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1">
+                        <IssuePriorityBadge priority={row.original.priority} />
+                        {row.original.requires_ceo_decision && (
+                            <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                                {t('CEO')}
+                            </span>
                         )}
+                    </div>
+                    <p className="text-xs whitespace-nowrap text-muted-foreground">
+                        {row.original.target_date
+                            ? formatDate(row.original.target_date)
+                            : '—'}
+                    </p>
+                    {row.original.overdue && (
+                        <span className="inline-flex items-center rounded-full border border-status-danger-border bg-status-danger-bg px-2 py-0.5 text-[11px] font-medium text-status-danger-fg">
+                            {t('Overdue')}
+                        </span>
+                    )}
                 </div>
-            ),
-        },
-        {
-            id: 'target',
-            header: t('Target date'),
-            cell: ({ row }) => (
-                <span className="whitespace-nowrap">
-                    {formatDate(row.original.target_date)}
-                </span>
-            ),
-        },
-        {
-            id: 'priority',
-            header: t('Priority'),
-            cell: ({ row }) => (
-                <IssuePriorityBadge priority={row.original.priority} />
             ),
         },
         {
@@ -219,57 +219,38 @@ export default function Issues({
             header: t('Status'),
             cell: ({ row }) =>
                 canAdminister ? (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <Select
-                            value={row.original.status}
-                            onValueChange={(value) =>
-                                router.patch(
-                                    `/issues/${row.original.id}/status`,
-                                    { status: value },
-                                    { preserveScroll: true },
-                                )
-                            }
+                    <Select
+                        value={row.original.status}
+                        onValueChange={(value) =>
+                            router.patch(
+                                `/issues/${row.original.id}/status`,
+                                { status: value },
+                                { preserveScroll: true },
+                            )
+                        }
+                    >
+                        <SelectTrigger
+                            aria-label={t('Status')}
+                            className="h-8 w-28 text-xs"
                         >
-                            <SelectTrigger
-                                aria-label={t('Status')}
-                                className="h-7 w-28 text-xs"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {statuses.map((option) => (
-                                    <SelectItem
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {t(option.label)}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {row.original.overdue && (
-                            <span className="inline-flex items-center rounded-full border border-status-danger-border bg-status-danger-bg px-2 py-0.5 text-[11px] font-medium text-status-danger-fg">
-                                {t('Overdue')}
-                            </span>
-                        )}
-                    </div>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {statuses.map((option) => (
+                                <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {t(option.label)}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 ) : (
                     <IssueStatusBadge
                         status={row.original.status}
                         overdue={row.original.overdue}
                     />
-                ),
-        },
-        {
-            id: 'ceo',
-            header: t('CEO decision'),
-            cell: ({ row }) =>
-                row.original.requires_ceo_decision ? (
-                    <span className="font-semibold text-primary">
-                        {t('Yes')}
-                    </span>
-                ) : (
-                    'No'
                 ),
         },
         {
@@ -318,12 +299,6 @@ export default function Issues({
                     )}
                     actions={
                         <>
-                            <RefreshButton only={['issues']} />
-                            <Button variant="outline" asChild>
-                                <a href={`/issues/export.xlsx${exportQuery}`}>
-                                    {t('Export issues (Excel)')}
-                                </a>
-                            </Button>
                             {can.raise && (
                                 <IssueDialog
                                     statuses={statuses}
@@ -331,6 +306,21 @@ export default function Issues({
                                     supervisors={supervisors}
                                 />
                             )}
+                            <Button
+                                variant="outline"
+                                className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm"
+                                asChild
+                            >
+                                <a href={`/issues/export.xlsx${exportQuery}`}>
+                                    <span className="sm:hidden">
+                                        {t('Excel')}
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        {t('Export issues (Excel)')}
+                                    </span>
+                                </a>
+                            </Button>
+                            <RefreshButton only={['issues']} />
                         </>
                     }
                 />
@@ -341,7 +331,7 @@ export default function Issues({
                         'Issues carry forward across reporting weeks until completed.',
                     )}
                 >
-                    <div className="mb-3 flex flex-wrap gap-1.5">
+                    <div className="mb-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
                         {[
                             {
                                 label: 'All open',
@@ -376,7 +366,7 @@ export default function Issues({
                                 key={tab.label}
                                 href={tab.href}
                                 className={cn(
-                                    'rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                                    'shrink-0 rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors',
                                     tab.active
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'bg-card text-muted-foreground hover:bg-[#eeeeff] hover:text-primary dark:hover:bg-primary/20',
@@ -545,7 +535,14 @@ export default function Issues({
                                 value={filters.terminal}
                             />
                         )}
-                        <div className="flex w-full gap-2 md:w-auto">
+                        <div
+                            className={cn(
+                                'w-full gap-2 md:flex md:w-auto',
+                                mobileFiltersOpen || filtered
+                                    ? 'flex'
+                                    : 'hidden md:flex',
+                            )}
+                        >
                             <Button
                                 type="submit"
                                 variant="view"

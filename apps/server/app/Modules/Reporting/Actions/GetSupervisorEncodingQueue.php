@@ -38,7 +38,12 @@ class GetSupervisorEncodingQueue
      */
     public function execute(User $actor, WeeklyReport $report): ?array
     {
-        if (! $actor->can('administer') || $report->supervisor_id === null) {
+        $isAdmin = $actor->can('administer');
+        $isOwnSupervisor = ! $isAdmin
+            && $report->supervisor_id !== null
+            && $actor->supervisor?->id === $report->supervisor_id;
+
+        if ((! $isAdmin && ! $isOwnSupervisor) || $report->supervisor_id === null) {
             return null;
         }
 
@@ -72,7 +77,10 @@ class GetSupervisorEncodingQueue
             /** @var WeeklyReport|null $existing */
             $existing = $reportsByTerminal->get($terminal->id);
             $status = $existing?->status;
-            if ($status === ReportStatus::Approved) {
+            $isDone = $isAdmin
+                ? $status === ReportStatus::Approved
+                : in_array($status, [ReportStatus::Submitted, ReportStatus::Approved], true);
+            if ($isDone) {
                 $completedCount++;
             }
             $isCurrent = $terminal->id === $report->terminal_id;

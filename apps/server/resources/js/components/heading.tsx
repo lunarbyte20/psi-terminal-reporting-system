@@ -22,18 +22,17 @@ export default function Heading({
         <header className={variant === 'small' ? '' : 'space-y-1.5'}>
             <div
                 className={
-                    // Phones: the back link sits above the title so a long name keeps the full width.
                     back
-                        ? 'flex flex-col-reverse items-start gap-3 sm:flex-row sm:justify-between'
+                        ? 'flex flex-row items-start justify-between gap-2 sm:gap-3'
                         : undefined
                 }
             >
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
                     <TitleTag
                         className={
                             variant === 'small'
                                 ? 'mb-0.5 text-base font-medium'
-                                : 'text-2xl font-semibold tracking-tight sm:text-3xl'
+                                : 'text-xl font-semibold tracking-tight sm:text-3xl'
                         }
                     >
                         {title}

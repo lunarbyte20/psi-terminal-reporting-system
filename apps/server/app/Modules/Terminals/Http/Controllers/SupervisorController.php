@@ -56,10 +56,15 @@ class SupervisorController extends Controller
         return to_route('admin.supervisors.show', $supervisor);
     }
 
-    public function show(Supervisor $supervisor): Response
+    public function show(Request $request, Supervisor $supervisor): Response
     {
         Gate::authorize('administer');
-        $supervisor->load('user:id,name,email');
+        $supervisor->load(['user:id,name,email,deactivated_at,must_change_password', 'user.roles:id,name']);
+        $linkedUser = $supervisor->user;
+
+        $temporaryPassword = $linkedUser !== null && (int) session('temporaryPasswordFor') === $linkedUser->id
+            ? session('temporaryPassword')
+            : null;
 
         return Inertia::render('admin/supervisors/show', [
             'supervisor' => [
@@ -67,8 +72,19 @@ class SupervisorController extends Controller
                 'name' => $supervisor->name,
                 'phone' => $supervisor->phone,
                 'archived' => $supervisor->archived_at !== null,
-                'account' => $supervisor->user?->only(['id', 'name', 'email']),
+                'account' => $linkedUser === null ? null : [
+                    'id' => $linkedUser->id,
+                    'name' => $linkedUser->name,
+                    'email' => $linkedUser->email,
+                    'role' => $linkedUser->primaryRole()?->value,
+                    'supervisor_id' => $supervisor->id,
+                    'active' => $linkedUser->isActive(),
+                    'awaiting_first_sign_in' => $linkedUser->must_change_password,
+                    'is_self' => $linkedUser->is($request->user()),
+                ],
             ],
+            'canManageAccount' => Gate::allows('manage-accounts'),
+            ...($temporaryPassword !== null ? ['temporaryPassword' => $temporaryPassword] : []),
             'terminals' => $supervisor->terminals()
                 ->select(['id', 'name', 'location', 'archived_at'])
                 ->orderByRaw('archived_at is not null')->orderBy('name')

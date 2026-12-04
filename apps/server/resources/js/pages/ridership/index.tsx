@@ -1,5 +1,5 @@
 import { t, useLocale } from '@/lib/i18n';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageHeader, Panel } from '@/components/page-header';
 import { ReportPeriodPicker } from '@/components/report-period-picker';
@@ -132,9 +132,36 @@ export default function MonthlyRidership({
     summary: Summary;
 }) {
     useLocale();
+    const canViewAll = usePage().props.auth.can.viewAllTerminals;
     const [tab, setTab] = useState<
         'weeks' | 'vehicle_types' | 'terminals' | 'supervisors'
     >('weeks');
+    const tabs: {
+        key: 'weeks' | 'vehicle_types' | 'terminals' | 'supervisors';
+        label: string;
+        mobileLabel: string;
+    }[] = [
+        { key: 'weeks', label: 'By reporting week', mobileLabel: 'By week' },
+        {
+            key: 'vehicle_types',
+            label: 'By vehicle type',
+            mobileLabel: 'By vehicle',
+        },
+        ...(canViewAll
+            ? [
+                  {
+                      key: 'supervisors' as const,
+                      label: 'By supervisor',
+                      mobileLabel: 'Supervisor',
+                  },
+              ]
+            : []),
+        {
+            key: 'terminals',
+            label: 'By terminal',
+            mobileLabel: 'By terminal',
+        },
+    ];
     const totalRidership = summary.weeks.reduce(
         (sum, row) => sum + row.ridership,
         0,
@@ -188,37 +215,18 @@ export default function MonthlyRidership({
                     </article>
                 </div>
 
-                <Panel
-                    title={t(summary.label)}
-                    description={t(
-                        'Passengers from approved reports, consolidated for the month.',
-                    )}
-                >
+                <Panel title={t(summary.label)}>
                     <div
                         role="tablist"
                         aria-label={t('Monthly Ridership')}
-                        className="mb-4 flex flex-wrap gap-1.5 border-b pb-3"
+                        className={cn(
+                            'mb-4 gap-1.5 border-b pb-3 sm:flex sm:flex-wrap',
+                            tabs.length === 3
+                                ? 'grid grid-cols-3'
+                                : 'flex flex-nowrap overflow-x-auto',
+                        )}
                     >
-                        {(
-                            [
-                                {
-                                    key: 'weeks',
-                                    label: 'By reporting week',
-                                },
-                                {
-                                    key: 'vehicle_types',
-                                    label: 'By vehicle type',
-                                },
-                                {
-                                    key: 'supervisors',
-                                    label: 'By supervisor',
-                                },
-                                {
-                                    key: 'terminals',
-                                    label: 'By terminal',
-                                },
-                            ] as const
-                        ).map((item) => (
+                        {tabs.map((item) => (
                             <button
                                 key={item.key}
                                 type="button"
@@ -226,13 +234,18 @@ export default function MonthlyRidership({
                                 aria-selected={tab === item.key}
                                 onClick={() => setTab(item.key)}
                                 className={cn(
-                                    'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                                    'shrink-0 rounded-full border px-2.5 py-1.5 text-center text-xs font-semibold whitespace-nowrap transition-colors sm:px-3.5',
                                     tab === item.key
                                         ? 'border-primary bg-primary text-primary-foreground'
                                         : 'bg-card text-muted-foreground hover:bg-[#eeeeff] hover:text-primary dark:hover:bg-primary/20',
                                 )}
                             >
-                                {t(item.label)}
+                                <span className="sm:hidden">
+                                    {t(item.mobileLabel)}
+                                </span>
+                                <span className="hidden sm:inline">
+                                    {t(item.label)}
+                                </span>
                             </button>
                         ))}
                     </div>

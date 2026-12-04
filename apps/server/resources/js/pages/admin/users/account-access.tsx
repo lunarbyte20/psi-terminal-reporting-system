@@ -20,7 +20,13 @@ import { cn } from '@/lib/utils';
 import type { AccountForm } from './form';
 
 /** Actions that change whether someone can sign in, kept apart from the details form. */
-export function AccountAccess({ account }: { account: AccountForm }) {
+export function AccountAccess({
+    account,
+    returnTo,
+}: {
+    account: AccountForm;
+    returnTo?: string;
+}) {
     useLocale();
     return (
         <section className="w-full rounded-xl border bg-card p-5 sm:p-6">
@@ -37,7 +43,10 @@ export function AccountAccess({ account }: { account: AccountForm }) {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                     {account.role !== 'super_admin' && (
-                        <ResetPasswordDialog account={account} />
+                        <ResetPasswordDialog
+                            account={account}
+                            returnTo={returnTo}
+                        />
                     )}
                     <ConfirmAction
                         action={`/admin/users/${account.id}/status`}
@@ -73,7 +82,13 @@ export function AccountAccess({ account }: { account: AccountForm }) {
     );
 }
 
-function ResetPasswordDialog({ account }: { account: AccountForm }) {
+function ResetPasswordDialog({
+    account,
+    returnTo,
+}: {
+    account: AccountForm;
+    returnTo?: string;
+}) {
     useLocale();
     const [open, setOpen] = useState(false);
     const [mode, setMode] = useState<'auto' | 'manual'>('auto');
@@ -115,6 +130,13 @@ function ResetPasswordDialog({ account }: { account: AccountForm }) {
                     {({ errors, processing }) => (
                         <div className="space-y-4">
                             <input type="hidden" name="mode" value={mode} />
+                            {returnTo && (
+                                <input
+                                    type="hidden"
+                                    name="return_to"
+                                    value={returnTo}
+                                />
+                            )}
                             <div
                                 role="radiogroup"
                                 aria-label={t('Password reset method')}

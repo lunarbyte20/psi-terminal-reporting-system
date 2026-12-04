@@ -16,22 +16,22 @@ export function PageHeader({
 }) {
     useLocale();
     return (
-        <header className="flex flex-wrap items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
             <div className="min-w-0">
-                <p className="text-[10px] font-bold tracking-[0.15em] text-[#6566a5] uppercase dark:text-[#b9b9f0]">
+                <p className="hidden text-[10px] font-bold tracking-[0.15em] text-[#6566a5] uppercase sm:block dark:text-[#b9b9f0]">
                     {t('Park Solutions Inc. / Reporting')}
                 </p>
-                <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-[26px]">
+                <h1 className="text-xl font-bold tracking-tight sm:mt-2 sm:text-[26px]">
                     {title}
                 </h1>
                 {description && (
-                    <p className="mt-1 text-sm text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-sm">
                         {t(description)}
                     </p>
                 )}
             </div>
             {actions && (
-                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:gap-2 print:hidden">
                     {actions}
                 </div>
             )}

@@ -189,11 +189,26 @@ export default function WeeklyReports({
                                     {t(week.label)}
                                 </span>
                             )}
-                            <RefreshButton only={['board']} />
-                            <Button variant="outline" size="sm" asChild>
+                            {canStart && week && supervisors.length > 0 && (
+                                <EncodeReportDialog
+                                    supervisors={supervisors}
+                                    week={week}
+                                    initialSupervisorId={filters.supervisor}
+                                />
+                            )}
+                            <Button
+                                variant="outline"
+                                className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm"
+                                asChild
+                            >
                                 <Link href="/reports/monthly">
                                     <CalendarRange className="size-4" />
-                                    {t('Monthly summary')}
+                                    <span className="sm:hidden">
+                                        {t('Monthly')}
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        {t('Monthly summary')}
+                                    </span>
                                 </Link>
                             </Button>
                             {canAdminister &&
@@ -203,6 +218,7 @@ export default function WeeklyReports({
                                         type="button"
                                         variant="outline"
                                         size="sm"
+                                        className="h-9"
                                         onClick={() =>
                                             setConfirmReminders(true)
                                         }
@@ -216,6 +232,7 @@ export default function WeeklyReports({
                                     type="button"
                                     variant="outline"
                                     size="sm"
+                                    className="h-9"
                                     onClick={() => setConfirmBulkApprove(true)}
                                 >
                                     <CheckCheck className="size-4" />
@@ -223,13 +240,7 @@ export default function WeeklyReports({
                                     {submittedCount})
                                 </Button>
                             )}
-                            {canStart && week && supervisors.length > 0 && (
-                                <EncodeReportDialog
-                                    supervisors={supervisors}
-                                    week={week}
-                                    initialSupervisorId={filters.supervisor}
-                                />
-                            )}
+                            <RefreshButton only={['board']} />
                         </>
                     }
                 />
@@ -327,48 +338,58 @@ export default function WeeklyReports({
                                 />
                             )}
 
-                            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                {(
-                                    [
-                                        'not_started',
-                                        'draft',
-                                        'returned',
-                                        'submitted',
-                                        'approved',
-                                    ] as const
-                                ).map((state) => (
-                                    <span
-                                        key={state}
-                                        className="inline-flex items-center gap-1 rounded-full border bg-muted/30 px-2.5 py-0.5 text-[11px] text-muted-foreground tabular-nums"
-                                    >
-                                        <span className="font-semibold text-foreground">
-                                            {board.counts[state] ?? 0}
-                                        </span>
-                                        {reportStatusLabel(state).toLowerCase()}
+                            <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground sm:hidden">
+                                    <span className="whitespace-nowrap">
+                                        {t('Due')} {formatDate(week.due_on)} (
+                                        {formatDays(week.days)})
                                     </span>
-                                ))}
-                                {filters.supervisor === null &&
-                                    board.supervisors.length > 1 && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 px-2 text-[11px] text-primary"
-                                            onClick={() =>
-                                                setShowSummaryCards(
-                                                    (prev) => !prev,
-                                                )
-                                            }
+                                </div>
+                                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 text-xs sm:flex-wrap">
+                                    {(
+                                        [
+                                            'not_started',
+                                            'draft',
+                                            'returned',
+                                            'submitted',
+                                            'approved',
+                                        ] as const
+                                    ).map((state) => (
+                                        <span
+                                            key={state}
+                                            className="inline-flex shrink-0 items-center gap-1 rounded-full border bg-muted/30 px-2.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground tabular-nums"
                                         >
-                                            {showSummaryCards
-                                                ? t('Hide')
-                                                : t('Supervisors')}
-                                        </Button>
-                                    )}
-                                <span className="ml-auto text-[11px] text-muted-foreground">
-                                    {formatDate(week.due_on)} (
-                                    {formatDays(week.days)})
-                                </span>
+                                            <span className="font-semibold text-foreground">
+                                                {board.counts[state] ?? 0}
+                                            </span>
+                                            {reportStatusLabel(
+                                                state,
+                                            ).toLowerCase()}
+                                        </span>
+                                    ))}
+                                    {filters.supervisor === null &&
+                                        board.supervisors.length > 1 && (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 shrink-0 px-2 text-[11px] text-primary"
+                                                onClick={() =>
+                                                    setShowSummaryCards(
+                                                        (prev) => !prev,
+                                                    )
+                                                }
+                                            >
+                                                {showSummaryCards
+                                                    ? t('Hide')
+                                                    : t('Supervisors')}
+                                            </Button>
+                                        )}
+                                    <span className="ml-auto hidden shrink-0 text-[11px] whitespace-nowrap text-muted-foreground sm:inline">
+                                        {formatDate(week.due_on)} (
+                                        {formatDays(week.days)})
+                                    </span>
+                                </div>
                             </div>
 
                             <DataTable

@@ -95,9 +95,9 @@ export default function Dashboard({
                             : t('Your assigned terminals for this week.')
                     }
                     actions={
-                        <>
+                        <div className="flex w-full flex-nowrap items-center gap-1.5 sm:w-auto sm:flex-wrap sm:gap-2">
                             {weeks.length > 0 && (
-                                <div className="print:hidden">
+                                <div className="min-w-0 flex-1 sm:flex-none print:hidden">
                                     <ReportPeriodPicker
                                         action="/dashboard"
                                         selection={
@@ -137,14 +137,17 @@ export default function Dashboard({
                                 />
                             )}
                             {auth.can.administer && (
-                                <Button asChild size="sm">
+                                <Button asChild size="sm" className="h-9">
                                     <Link href="/admin/reporting-weeks">
                                         <Plus aria-hidden="true" />
                                         {t('New reporting week')}
                                     </Link>
                                 </Button>
                             )}
-                        </>
+                            {hasSelection && dashboard !== null && (
+                                <RefreshButton only={['dashboard']} />
+                            )}
+                        </div>
                     }
                 />
 
@@ -166,7 +169,6 @@ export default function Dashboard({
                 ) : (
                     <>
                         <div className="flex flex-wrap items-end gap-3 print:hidden">
-                            <RefreshButton only={['dashboard']} />
                             <p className="text-xs text-muted-foreground sm:ml-auto">
                                 {t('Counting approved reports only:')}{' '}
                                 {dashboard.progress.approved} {t('of')}{' '}
@@ -298,7 +300,7 @@ export default function Dashboard({
                                 }
                                 detail={
                                     sales.direction === 'none' ? (
-                                        'Compared with previous week'
+                                        t('Compared with previous week')
                                     ) : (
                                         <ChangeText
                                             direction={sales.direction}
@@ -312,7 +314,7 @@ export default function Dashboard({
                             <Metric
                                 label={t('Total Ridership')}
                                 value={formatCount(dashboard.totals.ridership)}
-                                detail={`${formatCount(dashboard.totals.trips)} trips recorded`}
+                                detail={`${formatCount(dashboard.totals.trips)} ${t('trips recorded')}`}
                             />
                             {isCeo ? (
                                 <Link

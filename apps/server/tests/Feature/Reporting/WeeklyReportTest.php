@@ -314,9 +314,12 @@ class WeeklyReportTest extends TestCase
                 ->where('supervisorQueue.total_count', 3)
                 ->where('supervisorQueue.next_unencoded.terminal_id', $secondTerminal->id));
 
-        // Supervisors do not receive the admin encoding queue.
+        // Supervisors receive their own terminal queue, strictly scoped to their own terminals.
         $this->actingAs($this->supervisorUser)->get(route('reports.edit', $firstReport))
-            ->assertInertia(fn (Assert $page) => $page->where('supervisorQueue', null));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('supervisorQueue.supervisor.id', $this->supervisor->id)
+                ->where('supervisorQueue.total_count', 3)
+                ->where('supervisorQueue.next_unencoded.terminal_id', $secondTerminal->id));
 
         // Approve first report and jump directly to editing the second terminal.
         $response = $this->actingAs($admin)->put(route('reports.update', $firstReport), [
@@ -351,6 +354,48 @@ class WeeklyReportTest extends TestCase
 
         $this->assertDatabaseCount('weekly_reports', 3);
         $this->assertSame(ReportStatus::Approved, $secondReport->fresh()?->status);
+    }
+
+    public function test_supervisor_can_submit_and_jump_only_to_their_own_next_terminal(): void
+    {
+        $secondTerminal = $this->terminalFor($this->supervisor, 'SM Lipa');
+        [, $otherSupervisor] = $this->supervisorAccount('Other Sup');
+        $otherTerminal = $this->terminalFor($otherSupervisor, 'SM Bacoor');
+        $firstReport = $this->startReport();
+
+        // Attempting to jump to another supervisor's terminal is ignored (submits current report and goes to show).
+        $this->actingAs($this->supervisorUser)->put(route('reports.update', $firstReport), [
+            ...$this->figures(['dispatch' => '300']),
+            'intent' => 'submit',
+            'next_terminal_id' => $otherTerminal->id,
+        ])->assertRedirect(route('reports.show', $firstReport));
+
+        $this->assertSame(ReportStatus::Submitted, $firstReport->fresh()?->status);
+        $this->assertDatabaseMissing('weekly_reports', ['terminal_id' => $otherTerminal->id]);
+
+        // Jumping to their own sibling terminal starts and opens it directly.
+        $secondReport = WeeklyReport::query()->create([
+            'terminal_id' => $secondTerminal->id,
+            'reporting_week_id' => $this->week->id,
+            'supervisor_id' => $this->supervisor->id,
+            'status' => ReportStatus::Draft,
+            'created_by' => $this->supervisorUser->id,
+        ]);
+        $thirdTerminal = $this->terminalFor($this->supervisor, 'SM Calamba');
+
+        $response = $this->actingAs($this->supervisorUser)->put(route('reports.update', $secondReport), [
+            ...$this->figures(['dispatch' => '450']),
+            'intent' => 'submit',
+            'next_terminal_id' => $thirdTerminal->id,
+        ]);
+
+        $thirdReport = WeeklyReport::query()
+            ->where('terminal_id', $thirdTerminal->id)
+            ->where('reporting_week_id', $this->week->id)
+            ->firstOrFail();
+
+        $response->assertRedirect(route('reports.edit', $thirdReport));
+        $this->assertSame(ReportStatus::Submitted, $secondReport->fresh()?->status);
     }
 
     public function test_returning_or_reopening_a_report_notifies_the_supervisor(): void

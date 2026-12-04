@@ -13,7 +13,9 @@ use App\Modules\Accounts\Http\Requests\ResetUserPasswordRequest;
 use App\Modules\Accounts\Http\Requests\SaveUserAccountRequest;
 use App\Modules\Accounts\Http\Requests\SetAccountStatusRequest;
 use App\Modules\Terminals\Models\Supervisor;
+use App\Support\Http\ReturnUrl;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,16 +57,22 @@ class UserAccountController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('manage-accounts');
-        $actor = request()->user();
+        $actor = $request->user();
         $canManageSupervisors = in_array(Role::Supervisor, Role::manageableBy($actor), true);
+        $supervisors = $canManageSupervisors ? $this->supervisorOptions(null) : [];
+        $requestedSupervisorId = $request->integer('supervisor_id') ?: null;
+        $preselectedSupervisorId = $requestedSupervisorId !== null && collect($supervisors)->contains('id', $requestedSupervisorId)
+            ? $requestedSupervisorId
+            : null;
 
         return Inertia::render('admin/users/form', [
             'account' => null,
             'roles' => Role::optionsFor($actor),
-            'supervisors' => $canManageSupervisors ? $this->supervisorOptions(null) : [],
+            'supervisors' => $supervisors,
+            'preselectedSupervisorId' => $preselectedSupervisorId,
             'temporaryPassword' => null,
         ]);
     }
@@ -139,7 +147,11 @@ class UserAccountController extends Controller
         $password = $action->execute($request->user(), $user, $manualPassword);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset. Share the new one-time password shown on this page.')]);
 
-        return to_route('admin.users.edit', $user)
+        $redirectTo = $request->filled('return_to')
+            ? ReturnUrl::within($request->input('return_to'), '/admin/supervisors', route('admin.users.edit', $user, false))
+            : route('admin.users.edit', $user, false);
+
+        return redirect($redirectTo)
             ->with('temporaryPassword', $password)
             ->with('temporaryPasswordFor', $user->id);
     }

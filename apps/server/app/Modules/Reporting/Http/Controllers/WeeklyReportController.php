@@ -107,16 +107,29 @@ class WeeklyReportController extends Controller
         $report = $action->execute($request->user(), $report, $request->toInput(), $intent);
 
         $nextTerminalId = $request->nextTerminalId();
-        if ($intent === SaveIntent::Approve && $nextTerminalId !== null && Gate::allows('administer')) {
+        $canJumpToNext = ($intent === SaveIntent::Approve && Gate::allows('administer'))
+            || ($intent === SaveIntent::Submit && $request->user()->supervisor !== null);
+
+        if ($nextTerminalId !== null && $canJumpToNext) {
             $nextTerminal = Terminal::query()->active()->find($nextTerminalId);
-            if ($nextTerminal !== null && $nextTerminal->id !== $report->terminal_id) {
+            $allowedNext = $nextTerminal !== null
+                && $nextTerminal->id !== $report->terminal_id
+                && (Gate::allows('administer') || $nextTerminal->supervisor_id === $request->user()->supervisor?->id);
+
+            if ($allowedNext) {
                 $nextReport = $start->execute($request->user(), $nextTerminal, $report->reportingWeek);
-                Inertia::flash('toast', [
-                    'type' => 'success',
-                    'message' => __('Approved :current. Now encoding :next.', [
+                $toastMessage = $intent === SaveIntent::Approve
+                    ? __('Approved :current. Now encoding :next.', [
                         'current' => $report->terminal->name,
                         'next' => $nextTerminal->name,
-                    ]),
+                    ])
+                    : __('Submitted :current. Now encoding :next.', [
+                        'current' => $report->terminal->name,
+                        'next' => $nextTerminal->name,
+                    ]);
+                Inertia::flash('toast', [
+                    'type' => 'success',
+                    'message' => $toastMessage,
                 ]);
 
                 return to_route(Gate::allows('update', $nextReport) ? 'reports.edit' : 'reports.show', $nextReport);

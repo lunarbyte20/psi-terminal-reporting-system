@@ -54,7 +54,8 @@ export function ListFilters({
         ),
     );
     const activeSelectCount = selects.filter(
-        (select) => values[select.name] !== ANY,
+        (select) =>
+            values[select.name] !== ANY && values[select.name] !== 'all',
     ).length;
     const [mobileOpen, setMobileOpen] = useState(false);
     const [pickedWeek, setPickedWeek] = useState<ReportingWeek | undefined>(
@@ -134,7 +135,10 @@ export function ListFilters({
                 {selects.map((select) => (
                     <div
                         key={select.name}
-                        className="w-full space-y-1 md:w-52 md:space-y-1.5"
+                        className={cn(
+                            'w-full space-y-1 md:w-52 md:space-y-1.5',
+                            selects.length === 1 && 'col-span-2 md:col-span-1',
+                        )}
                     >
                         <Label
                             htmlFor={`filter-${select.name}`}

@@ -111,17 +111,30 @@ export default function MonthlyTerminalSummary({
                     actions={
                         <>
                             {exportHref && summary && (
-                                <Button variant="outline" size="sm" asChild>
+                                <Button
+                                    variant="outline"
+                                    className="h-8 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
+                                    asChild
+                                >
                                     <a href={exportHref}>
-                                        <Download className="size-4" />
+                                        <Download className="size-3.5 sm:size-4" />
                                         {t('Export Excel')}
                                     </a>
                                 </Button>
                             )}
-                            <Button variant="outline" size="sm" asChild>
+                            <Button
+                                variant="outline"
+                                className="h-8 px-2.5 text-xs sm:h-9 sm:px-3 sm:text-sm"
+                                asChild
+                            >
                                 <Link href="/reports">
-                                    <ArrowLeft className="size-4" />
-                                    {t('Back to reports')}
+                                    <ArrowLeft className="size-3.5 sm:size-4" />
+                                    <span className="sm:hidden">
+                                        {t('Back')}
+                                    </span>
+                                    <span className="hidden sm:inline">
+                                        {t('Back to reports')}
+                                    </span>
                                 </Link>
                             </Button>
                         </>
@@ -129,10 +142,10 @@ export default function MonthlyTerminalSummary({
                 />
 
                 {/* Filter bar */}
-                <div className="grid grid-cols-2 gap-2.5 rounded-xl border bg-card p-3 sm:gap-3 sm:p-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,14rem)_1fr] lg:items-center">
+                <div className="grid grid-cols-1 gap-2.5 rounded-xl border bg-card p-3 sm:grid-cols-2 sm:gap-3 sm:p-4 lg:grid-cols-[minmax(0,18rem)_minmax(0,14rem)_1fr] lg:items-center">
                     {terminals.length > 0 && (
                         <div className="space-y-1">
-                            <span className="text-xs font-medium text-muted-foreground">
+                            <span className="block text-xs font-medium text-muted-foreground">
                                 {t('Terminal')}
                             </span>
                             <SearchableSelect
@@ -155,7 +168,7 @@ export default function MonthlyTerminalSummary({
                         </div>
                     )}
                     <div className="space-y-1">
-                        <span className="text-xs font-medium text-muted-foreground">
+                        <span className="block text-xs font-medium text-muted-foreground">
                             {t('Month')}
                         </span>
                         <ReportPeriodPicker

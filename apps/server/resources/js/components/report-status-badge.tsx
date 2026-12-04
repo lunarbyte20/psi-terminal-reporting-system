@@ -1,4 +1,4 @@
-import { t } from '@/lib/i18n';
+import { t, useLocale } from '@/lib/i18n';
 import { StatusBadge } from '@/components/status-badge';
 import type { ReportStatus } from '@/types';
 
@@ -25,6 +25,7 @@ export function reportStatusLabel(
 }
 
 export function ReportStatusBadge({ status }: { status: ReportStatus | null }) {
+    useLocale();
     const key = status ?? 'not_started';
 
     return <StatusBadge label={t(labels[key])} tone={tones[key]} />;

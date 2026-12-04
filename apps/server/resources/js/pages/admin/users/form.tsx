@@ -42,31 +42,48 @@ export default function UserAccountFormPage({
     account,
     roles,
     supervisors,
+    preselectedSupervisorId = null,
     temporaryPassword,
 }: {
     account: AccountForm | null;
     roles: Option[];
     supervisors: NamedRecord[];
+    preselectedSupervisorId?: number | null;
     temporaryPassword: string | null;
 }) {
     useLocale();
-    const [name, setName] = useState(account?.name ?? '');
-    const [role, setRole] = useState(account?.role ?? roles[0]?.value ?? '');
-    const [supervisorId, setSupervisorId] = useState(
-        account?.supervisor_id ? String(account.supervisor_id) : '',
+    const initialSupervisorId = account?.supervisor_id
+        ? String(account.supervisor_id)
+        : preselectedSupervisorId
+          ? String(preselectedSupervisorId)
+          : '';
+    const preselectedSupervisor = preselectedSupervisorId
+        ? supervisors.find((s) => s.id === preselectedSupervisorId)
+        : undefined;
+    const [name, setName] = useState(
+        account?.name ?? preselectedSupervisor?.name ?? '',
     );
+    const [role, setRole] = useState(account?.role ?? roles[0]?.value ?? '');
+    const [supervisorId, setSupervisorId] = useState(initialSupervisorId);
     const [passwordMode, setPasswordMode] = useState<'auto' | 'manual'>('auto');
     const [password, setPassword] = useState('');
     const [passwordConfirmation, setPasswordConfirmation] = useState('');
     const title = account ? account.name : t('Add account');
+    const singleRoleOption = roles.length === 1 ? roles[0] : null;
+    const supervisorFirst = !account && role === 'supervisor';
 
     function handleSupervisorChange(nextId: string) {
+        const previousMatch = supervisors.find(
+            (s) => String(s.id) === supervisorId,
+        );
         setSupervisorId(nextId);
-        if (name.trim() === '') {
-            const match = supervisors.find((s) => String(s.id) === nextId);
-            if (match) {
-                setName(match.name);
-            }
+        const match = supervisors.find((s) => String(s.id) === nextId);
+        if (
+            match &&
+            (name.trim() === '' ||
+                (previousMatch && name.trim() === previousMatch.name))
+        ) {
+            setName(match.name);
         }
     }
 
@@ -128,6 +145,45 @@ export default function UserAccountFormPage({
                         <>
                             <RequiredLegend />
                             <FormSection title={t('Account details')}>
+                                {supervisorFirst && (
+                                    <FormField
+                                        id="supervisor_id"
+                                        label={t('Supervisor record')}
+                                        required
+                                        hint={t(
+                                            'Choose the supervisor first — Full name fills in automatically. Only supervisors without an account are listed.',
+                                        )}
+                                        error={errors.supervisor_id}
+                                    >
+                                        <SearchableSelect
+                                            id="supervisor_id"
+                                            value={supervisorId}
+                                            onChange={handleSupervisorChange}
+                                            options={supervisors.map(
+                                                (supervisor) => ({
+                                                    value: String(
+                                                        supervisor.id,
+                                                    ),
+                                                    label: supervisor.name,
+                                                }),
+                                            )}
+                                            placeholder={t(
+                                                'Choose a supervisor',
+                                            )}
+                                            searchPlaceholder="Search supervisors"
+                                            emptyText="No supervisor without an account matches"
+                                            invalid={Boolean(
+                                                errors.supervisor_id,
+                                            )}
+                                            describedBy="supervisor_id-hint"
+                                        />
+                                        <input
+                                            type="hidden"
+                                            name="supervisor_id"
+                                            value={supervisorId}
+                                        />
+                                    </FormField>
+                                )}
                                 <FormField
                                     id="name"
                                     label={t('Full name')}
@@ -170,52 +226,68 @@ export default function UserAccountFormPage({
                                         autoComplete="off"
                                     />
                                 </FormField>
-                                <FormField
-                                    id="role"
-                                    label={t('Role')}
-                                    required
-                                    hint={
-                                        account?.is_self
-                                            ? t(
-                                                  'You cannot change your own role.',
-                                              )
-                                            : t(undefined)
-                                    }
-                                    error={errors.role}
-                                >
-                                    <Select
-                                        value={role}
-                                        onValueChange={setRole}
-                                        disabled={account?.is_self}
+                                {singleRoleOption ? (
+                                    <div className="space-y-1.5">
+                                        <p className="text-sm font-medium">
+                                            {t('Role')}
+                                        </p>
+                                        <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
+                                            {t(singleRoleOption.label)}
+                                        </div>
+                                        <input
+                                            type="hidden"
+                                            name="role"
+                                            value={singleRoleOption.value}
+                                        />
+                                    </div>
+                                ) : (
+                                    <FormField
+                                        id="role"
+                                        label={t('Role')}
+                                        required
+                                        hint={
+                                            account?.is_self
+                                                ? t(
+                                                      'You cannot change your own role.',
+                                                  )
+                                                : t(undefined)
+                                        }
+                                        error={errors.role}
                                     >
-                                        <SelectTrigger
-                                            {...fieldAria('role', {
-                                                required: true,
-                                                hint: account?.is_self,
-                                                error: errors.role,
-                                            })}
-                                            className="w-full"
+                                        <Select
+                                            value={role}
+                                            onValueChange={setRole}
+                                            disabled={account?.is_self}
                                         >
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {roles.map((option) => (
-                                                <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {t(option.label)}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                    <input
-                                        type="hidden"
-                                        name="role"
-                                        value={role}
-                                    />
-                                </FormField>
-                                {role === 'supervisor' && (
+                                            <SelectTrigger
+                                                {...fieldAria('role', {
+                                                    required: true,
+                                                    hint: account?.is_self,
+                                                    error: errors.role,
+                                                })}
+                                                className="w-full"
+                                            >
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {roles.map((option) => (
+                                                    <SelectItem
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        {t(option.label)}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <input
+                                            type="hidden"
+                                            name="role"
+                                            value={role}
+                                        />
+                                    </FormField>
+                                )}
+                                {!supervisorFirst && role === 'supervisor' && (
                                     <FormField
                                         id="supervisor_id"
                                         label={t('Supervisor record')}

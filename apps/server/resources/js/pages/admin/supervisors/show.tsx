@@ -1,8 +1,9 @@
 import { t, useLocale } from '@/lib/i18n';
 import { Head, Link } from '@inertiajs/react';
-import { Eye, Pencil } from 'lucide-react';
+import { Eye, Pencil, UserPlus } from 'lucide-react';
 import { ArchiveControl } from '@/components/archive-control';
 import Heading from '@/components/heading';
+import { OneTimePassword } from '@/components/one-time-password';
 import { RowAction } from '@/components/row-action';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +15,8 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { AccountAccess } from '@/pages/admin/users/account-access';
+import type { AccountForm } from '@/pages/admin/users/form';
 
 type TerminalItem = {
     id: number;
@@ -24,6 +27,8 @@ type TerminalItem = {
 
 export default function SupervisorShow({
     supervisor,
+    canManageAccount = false,
+    temporaryPassword = null,
     terminals,
 }: {
     supervisor: {
@@ -31,11 +36,15 @@ export default function SupervisorShow({
         name: string;
         phone: string | null;
         archived: boolean;
-        account: { id: number; name: string; email: string } | null;
+        account: AccountForm | null;
     };
+    canManageAccount?: boolean;
+    temporaryPassword?: string | null;
     terminals: TerminalItem[];
 }) {
     useLocale();
+    const account = supervisor.account;
+
     return (
         <>
             <Head title={supervisor.name} />
@@ -58,6 +67,12 @@ export default function SupervisorShow({
                     }}
                 />
 
+                {temporaryPassword && (
+                    <div className="w-full">
+                        <OneTimePassword password={temporaryPassword} />
+                    </div>
+                )}
+
                 <section className="rounded-xl border border-t-[3px] border-t-primary bg-card p-5 sm:p-6">
                     <dl className="grid gap-4 sm:grid-cols-2">
                         <div>
@@ -68,17 +83,75 @@ export default function SupervisorShow({
                                 {supervisor.phone ?? t('Not recorded')}
                             </dd>
                         </div>
-                        <div>
+                        <div className="space-y-1.5">
                             <dt className="text-sm text-muted-foreground">
                                 {t('Sign-in account')}
                             </dt>
-                            <dd className="font-medium">
-                                {supervisor.account?.email ??
-                                    t('No account yet.')}
-                            </dd>
+                            {account ? (
+                                <dd className="flex flex-wrap items-center gap-2">
+                                    {canManageAccount ? (
+                                        <Link
+                                            href={`/admin/users/${account.id}/edit`}
+                                            className="font-medium text-primary hover:underline"
+                                        >
+                                            {account.email}
+                                        </Link>
+                                    ) : (
+                                        <span className="font-medium">
+                                            {account.email}
+                                        </span>
+                                    )}
+                                    {account.active ? (
+                                        account.awaiting_first_sign_in ? (
+                                            <StatusBadge
+                                                label={t(
+                                                    'Waiting for first sign-in',
+                                                )}
+                                                tone="warning"
+                                            />
+                                        ) : (
+                                            <StatusBadge
+                                                label={t('Active')}
+                                                tone="success"
+                                            />
+                                        )
+                                    ) : (
+                                        <StatusBadge
+                                            label={t('Deactivated')}
+                                            tone="neutral"
+                                        />
+                                    )}
+                                </dd>
+                            ) : (
+                                <dd className="flex flex-wrap items-center gap-2">
+                                    <span className="text-muted-foreground">
+                                        {t('No account yet.')}
+                                    </span>
+                                    {canManageAccount &&
+                                        !supervisor.archived && (
+                                            <Button size="sm" asChild>
+                                                <Link
+                                                    href={`/admin/users/create?supervisor_id=${supervisor.id}`}
+                                                >
+                                                    <UserPlus aria-hidden="true" />
+                                                    {t(
+                                                        'Create sign-in account',
+                                                    )}
+                                                </Link>
+                                            </Button>
+                                        )}
+                                </dd>
+                            )}
                         </div>
                     </dl>
                 </section>
+
+                {canManageAccount && account && !account.is_self && (
+                    <AccountAccess
+                        account={account}
+                        returnTo={`/admin/supervisors/${supervisor.id}`}
+                    />
+                )}
 
                 <section className="space-y-3">
                     <h2 className="text-lg font-semibold">

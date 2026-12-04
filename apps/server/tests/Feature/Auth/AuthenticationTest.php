@@ -41,13 +41,36 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create(['remember_token' => null]);
 
-        $this->post(route('login.store'), [
+        $response = $this->post(route('login.store'), [
             'email' => $user->email,
             'password' => 'password',
             'remember' => '1',
-        ])->assertRedirect(route('dashboard', absolute: false));
+        ]);
 
+        $response->assertRedirect(route('dashboard', absolute: false));
         $this->assertNotNull($user->fresh()?->remember_token);
+
+        $recallerName = auth()->guard('web')->getRecallerName();
+        $recallerCookie = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === $recallerName);
+
+        $this->assertNotNull($recallerCookie, 'Expected remember-me cookie to be issued.');
+        $this->assertGreaterThan(now()->addDays(30)->getTimestamp(), $recallerCookie->getExpiresTime());
+
+        $sessionCookie = collect($response->headers->getCookies())
+            ->first(fn ($cookie) => $cookie->getName() === config('session.cookie'));
+        $this->assertNotNull($sessionCookie);
+        $this->assertGreaterThan(now()->addDays(20)->getTimestamp(), $sessionCookie->getExpiresTime());
+
+        // Simulate the 30-minute session expiring (session flushed, only remember cookie remains).
+        $this->app['auth']->forgetGuards();
+        session()->flush();
+
+        $this->withUnencryptedCookie($recallerName, (string) $recallerCookie->getValue())
+            ->get(route('profile.edit'))
+            ->assertOk();
+
+        $this->assertAuthenticatedAs($user);
     }
 
     public function test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge()

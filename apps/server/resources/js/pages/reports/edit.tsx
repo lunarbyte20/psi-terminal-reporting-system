@@ -209,13 +209,11 @@ function ReportEditForm({
         );
     }
 
-    const nextTerminal =
-        finalIntent === 'approve'
-            ? (supervisorQueue?.next_unencoded ?? null)
-            : null;
-    const backHref = supervisorQueue
-        ? `/reports?week=${report.week.id}&supervisor=${supervisorQueue.supervisor.id}`
-        : `/reports?week=${report.week.id}`;
+    const nextTerminal = supervisorQueue?.next_unencoded ?? null;
+    const backHref =
+        supervisorQueue && page.props.auth.can.administer
+            ? `/reports?week=${report.week.id}&supervisor=${supervisorQueue.supervisor.id}`
+            : `/reports?week=${report.week.id}`;
 
     return (
         <>
@@ -387,39 +385,41 @@ function ReportEditForm({
                         />
 
                         {!returnNote && (
-                            <RequirementGuide
-                                title={t('How to fill in this report')}
-                                summary={t(
-                                    "Encode the week's sales and ridership. Your work is kept when you save a draft.",
-                                )}
-                                items={[
-                                    {
-                                        label: t('Save draft'),
-                                        detail: t(
-                                            'Keeps your figures so you can finish later.',
-                                        ),
-                                    },
-                                    finalIntent === 'approve'
-                                        ? {
-                                              label: t('Save and approve'),
-                                              detail: t(
-                                                  'Use this when you encode the report yourself. It counts in the dashboard right away.',
-                                              ),
-                                          }
-                                        : {
-                                              label: t('Submit for review'),
-                                              detail: t(
-                                                  'Sends the report to the Admin. You cannot edit it unless it is returned.',
-                                              ),
-                                          },
-                                    {
-                                        label: t('Totals'),
-                                        detail: t(
-                                            'Computed for you; the server checks them again when you save.',
-                                        ),
-                                    },
-                                ]}
-                            />
+                            <div className="hidden xl:block">
+                                <RequirementGuide
+                                    title={t('How to fill in this report')}
+                                    summary={t(
+                                        "Encode the week's sales and ridership. Your work is kept when you save a draft.",
+                                    )}
+                                    items={[
+                                        {
+                                            label: t('Save draft'),
+                                            detail: t(
+                                                'Keeps your figures so you can finish later.',
+                                            ),
+                                        },
+                                        finalIntent === 'approve'
+                                            ? {
+                                                  label: t('Save and approve'),
+                                                  detail: t(
+                                                      'Use this when you encode the report yourself. It counts in the dashboard right away.',
+                                                  ),
+                                              }
+                                            : {
+                                                  label: t('Submit for review'),
+                                                  detail: t(
+                                                      'Sends the report to the Admin. You cannot edit it unless it is returned.',
+                                                  ),
+                                              },
+                                        {
+                                            label: t('Totals'),
+                                            detail: t(
+                                                'Computed for you; the server checks them again when you save.',
+                                            ),
+                                        },
+                                    ]}
+                                />
+                            </div>
                         )}
                     </aside>
                 </div>
@@ -431,6 +431,44 @@ function ReportEditForm({
                     statuses={issueOptions.statuses}
                     canManage={issueOptions.canManage}
                 />
+
+                {!returnNote && (
+                    <div className="xl:hidden">
+                        <RequirementGuide
+                            title={t('How to fill in this report')}
+                            summary={t(
+                                "Encode the week's sales and ridership. Your work is kept when you save a draft.",
+                            )}
+                            items={[
+                                {
+                                    label: t('Save draft'),
+                                    detail: t(
+                                        'Keeps your figures so you can finish later.',
+                                    ),
+                                },
+                                finalIntent === 'approve'
+                                    ? {
+                                          label: t('Save and approve'),
+                                          detail: t(
+                                              'Use this when you encode the report yourself. It counts in the dashboard right away.',
+                                          ),
+                                      }
+                                    : {
+                                          label: t('Submit for review'),
+                                          detail: t(
+                                              'Sends the report to the Admin. You cannot edit it unless it is returned.',
+                                          ),
+                                      },
+                                {
+                                    label: t('Totals'),
+                                    detail: t(
+                                        'Computed for you; the server checks them again when you save.',
+                                    ),
+                                },
+                            ]}
+                        />
+                    </div>
+                )}
             </main>
 
             {/* Totals and actions stay within thumb reach while scrolling on a phone. */}
@@ -544,9 +582,13 @@ function ReportEditForm({
                             >
                                 {processing === finalIntent
                                     ? t('Saving…')
-                                    : t('Save, approve & next (:0)', {
-                                          '0': nextTerminal.terminal_name,
-                                      })}
+                                    : finalIntent === 'approve'
+                                      ? t('Save, approve & next (:0)', {
+                                            '0': nextTerminal.terminal_name,
+                                        })
+                                      : t('Submit & next (:0)', {
+                                            '0': nextTerminal.terminal_name,
+                                        })}
                             </Button>
                         )}
                     </DialogFooter>

@@ -73,7 +73,7 @@ export default function EvaluationPage({
             <Head title={t('Evaluation & Recommendations')} />
             <main
                 className={`grid w-full grid-cols-1 gap-4 p-4 sm:p-6 lg:px-[3.5%] lg:py-8 ${
-                    canEdit && week !== null ? 'pb-32 sm:pb-32' : ''
+                    canEdit && week !== null ? 'pb-32 sm:pb-32 lg:pb-32' : ''
                 }`}
             >
                 <PageHeader

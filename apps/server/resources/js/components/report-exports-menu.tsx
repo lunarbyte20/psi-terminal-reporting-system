@@ -46,10 +46,12 @@ export function ReportExportsMenu({
                 <Button
                     variant="outline"
                     size={size}
+                    className="h-9 px-2.5 text-xs sm:px-3 sm:text-sm"
                     aria-label={`${label} for ${periodTitle}`}
                 >
                     <FileDown aria-hidden="true" />
-                    <span>{t(label)}</span>
+                    <span className="sm:hidden">{t('Export')}</span>
+                    <span className="hidden sm:inline">{t(label)}</span>
                     <ChevronDown aria-hidden="true" className="opacity-60" />
                 </Button>
             </DropdownMenuTrigger>
